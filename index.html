@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>patch-synth-browser</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>patch-synth-browser</h1>
+  <p>A plain patch editor for hardware synths, over MIDI System Exclusive.
+    Synth: <select id="synth"></select> <span id="status">Loading…</span></p>
+</header>
+
+<fieldset id="setup">
+  <legend>1. Connect</legend>
+  <p>
+    <button id="midi-on">Enable MIDI</button>
+    <label>In <select id="midi-in"></select></label>
+    <label>Out <select id="midi-out"></select></label>
+  </p>
+  <p id="settings"></p>
+  <p id="utilities"></p>
+</fieldset>
+
+<fieldset id="source">
+  <legend>2. Load a patch</legend>
+  <p>
+    <label>Track <select id="target"></select></label>
+    <button id="read">Read from synth</button>
+    <button id="init">New init patch</button>
+    <label>Import .syx <input id="import" type="file" accept=".syx"></label>
+  </p>
+</fieldset>
+
+<fieldset id="patch" hidden>
+  <legend>3. Patch</legend>
+  <p>
+    <label>Name <input id="name" size="20"></label>
+    <span id="describe"></span>
+  </p>
+  <ul id="notes"></ul>
+  <p>
+    <label><input id="live" type="checkbox" checked> Live edit</label>
+    <button id="send">Send patch to track</button>
+    <button id="export">Export .syx</button>
+    <button id="share">Copy share link</button>
+  </p>
+  <p>
+    <label>Store to <select id="bank"></select></label>
+    <label>slot <input id="slot" type="number" min="1" value="1" size="4"></label>
+    <button id="store" class="danger">Store…</button>
+  </p>
+  <nav id="pages"></nav>
+  <div id="panel"></div>
+</fieldset>
+
+<details id="log-box">
+  <summary>MIDI log</summary>
+  <p><button id="log-clear">Clear</button></p>
+  <pre id="log"></pre>
+</details>
+
+<footer>
+  <p>Firefox 108+ or a Chromium browser, on https:// or http://localhost.
+    Source: <a href="https://github.com/LarsLinux93/patch-synth-browser">patch-synth-browser</a>.</p>
+</footer>
+</body>
+</html>

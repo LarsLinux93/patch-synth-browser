@@ -1,0 +1,22 @@
+/* Brutalist on purpose: browser defaults, one font, borders, no images. */
+body { font: 15px/1.4 system-ui, sans-serif; margin: 1em; max-width: 90em; }
+h1 { font-size: 1.6em; margin: 0; }
+fieldset { border: 2px solid; margin: 0 0 1em; }
+legend { font-weight: bold; padding: 0 .3em; }
+label { white-space: nowrap; margin-right: .8em; }
+button.danger { border: 2px solid; font-weight: bold; }
+#status.bad, .bad { color: #b00; }
+#notes { margin: .3em 0; padding-left: 1.2em; }
+#pages button[aria-current="page"] { font-weight: bold; text-decoration: underline; }
+.section > h2 { font-size: 1.1em; margin: 1em 0 .3em; }
+.section > h2 small { font-weight: normal; font-family: monospace; }
+.groups { display: flex; flex-wrap: wrap; gap: .6em; align-items: flex-start; }
+.groups fieldset { border-width: 1px; margin: 0; flex: 1 1 26em; max-width: 36em; }
+.control { display: grid; grid-template-columns: 10em 1fr 7em; gap: .1em .5em; align-items: center; white-space: normal; margin: 0 0 .15em; }
+.control select { grid-column: span 2; }
+.control select, .control input { width: 100%; box-sizing: border-box; }
+.control output { font-family: monospace; font-size: .9em; overflow: hidden; white-space: nowrap; }
+.control.na span:first-child { text-decoration: line-through; opacity: .6; }
+.control.changed span:first-child::after { content: " *"; }
+#log { max-height: 20em; overflow: auto; font-size: .8em; }
+@media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } a { color: #9cf; } }

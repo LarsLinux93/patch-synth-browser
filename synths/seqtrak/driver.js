@@ -1,0 +1,267 @@
+// driver.js — the SEQTRAK as one synth of patch-synth-browser.
+//
+// Everything SEQTRAK-specific is in this folder. The editor (src/) only talks
+// to the object returned by createDriver(); see DRIVERS.md for that interface.
+// Addresses, sizes, ranges, defaults and value names come from the SysEx spec
+// in the seqtrak-editor repository (built from the official Yamaha Data List).
+
+import { loadSpec, TRACK_NAMES, trackGroup } from './spec.js';
+import { Patch, engineForPart } from './patch.js';
+import { parameterChange, identityRequest, dumpRequest, splitSysex, parseMessage, hex } from './sysex.js';
+import { isStringParam } from './codec.js';
+
+/** The spec version this driver was written against (seqtrak-editor, spec/ folder). */
+export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-editor/7e5b16f018295487b6067e657fd40c6d08f1cf03/spec/';
+
+// Algorithm paths, read from the chart on Data List p.161 ("a>b" = a modulates b).
+const DX_ALGORITHMS = [
+  '4>3>2>1', '3>2, 4>2, 2>1', '3>2>1, 4>1', '4>2>1, 4>3>1', '2>1, 3>1, 4>1', '1 alone; 4>3>2',
+  '4>3, 3>1, 3>2', '2>1; 4>3', '4>1, 4>2, 4>3', '1 alone; 4>2, 4>3', '1, 2 alone; 4>3', '1 2 3 4 (all carriers)',
+];
+
+/**
+ * @param {object} opts
+ * @param {string} [opts.specBase]  URL of the spec folder (ends with /)
+ * @param {(url: string) => Promise<any>} [opts.loadJson]  defaults to fetch
+ * @param {object} [opts.layout]  layout.json; loaded next to this file if omitted
+ */
+export async function createDriver({ specBase = SPEC_BASE, loadJson, layout } = {}) {
+  const getJson = loadJson || (async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+    return r.json();
+  });
+  const spec = await loadSpec((path) => getJson(specBase + path));
+  if (!layout) layout = await getJson(new URL('./layout.json', import.meta.url).href);
+  return new SeqtrakDriver(spec, layout);
+}
+
+class SeqtrakDriver {
+  constructor(spec, layout) {
+    this.spec = spec;
+    this.layout = layout;
+    this.id = 'seqtrak';
+    this.name = 'Yamaha SEQTRAK';
+    this.portHint = /seqtrak/i;
+    // Parts 0-9. The SAMPLER (part 10) is out of scope for now.
+    this.targets = TRACK_NAMES.slice(0, 10).map((n, i) => ({ value: i, label: `${i + 1} ${n} (${i === 9 ? 'FM' : 'AWM2'})` }));
+    this.defaultTarget = 7;
+    this.settings = {
+      device: { label: 'Device no.', type: 'number', min: 0, max: 15, value: 0, title: 'Low nibble of the SysEx status byte (spec GAPS #1). Try 0 first.' },
+      checksum: {
+        label: 'Checksum', type: 'select', value: 'withModel',
+        options: [
+          { value: 'withModel', label: 'count + model + address + data' },
+          { value: 'withoutModel', label: 'count + address + data' },
+        ],
+        title: 'Which bytes the bulk checksum covers. After a read, the notes say which one the SEQTRAK uses.',
+      },
+      includeFormatVersion: { label: 'Send Format Version block', type: 'checkbox', value: false, title: 'Its 4 data bytes are undocumented; only sent if a read returned them.' },
+    };
+    this.store = {
+      banks: Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `User ${i + 1}` })),
+      slots: 128,
+    };
+  }
+
+  get device() {
+    return Number(this.settings.device.value) & 0x0f;
+  }
+
+  sendOptions() {
+    return { device: this.device, checksumMode: this.settings.checksum.value, includeFormatVersion: this.settings.includeFormatVersion.value };
+  }
+
+  // ---------- patches ----------
+
+  newPatch(target) {
+    return Patch.init(this.spec, engineForPart(target), target);
+  }
+
+  describe(patch) {
+    return `${patch.engine === 'fm' ? 'FM (4-op)' : 'AWM2'} sound, track ${TRACK_NAMES[patch.part]}`;
+  }
+
+  getName(patch) {
+    return patch.name;
+  }
+
+  /** Set the name; returns the live-edit message. */
+  setName(patch, name) {
+    patch.set('sound_name', {}, 'sound_name', name);
+    return [patch.parameterChangeFor('sound_name', {}, 'sound_name', patch.part, this.device)];
+  }
+
+  /** Read the sound of a track from its edit buffer. io = {send, collect}. */
+  async readPatch(io, target) {
+    const isFooter = (b) => b[6] === 0x12 && b[7] === 0x02 && b[8] === target;
+    const wait = io.collect(isFooter);
+    io.send(dumpRequest([0x11, 0x02, target], this.device));
+    const bulks = (await wait).map(parseMessage).filter((m) => m.type === 'bulk');
+    if (!bulks.length) throw new Error('No reply. Check the device number, the MIDI ports and the log.');
+    const patch = Patch.fromBulks(this.spec, bulks, target);
+    return { patch, notes: this.receiveNotes(patch, bulks) };
+  }
+
+  receiveNotes(patch, bulks) {
+    const notes = [];
+    const ck = Object.keys(bulks[0].checksumOk).map((m) => `${m} ${bulks.filter((b) => b.checksumOk[m]).length}/${bulks.length}`);
+    notes.push(`Received ${bulks.length} bulk messages. Valid checksums: ${ck.join(', ')}.`);
+    const bad = bulks.filter((b) => !b.countMatches).length;
+    if (bad) notes.push(`${bad} messages have a byte count that does not match their length.`);
+    const missing = patch.missingBlocks();
+    if (missing.length) notes.push(`Missing blocks: ${missing.join(', ')}.`);
+    if (patch.skipped.length) notes.push(`Not used: ${patch.skipped.map((s) => (Array.isArray(s) ? hex(s) : `${s.addr} (${s.reason})`)).join('; ')}.`);
+    notes.push(patch.formatVersion ? `Format Version data: ${hex(patch.formatVersion)}.` : 'No Format Version block was received.');
+    return notes;
+  }
+
+  /** Messages that load the patch into a track's edit buffer. */
+  sendMessages(patch, target = patch.part) {
+    return patch.toBulks({ kind: 'editBuffer', part: target }, this.sendOptions());
+  }
+
+  /** Messages that store the patch to User bank (1-16), slot (1-128). Overwrites the slot. */
+  storeMessages(patch, bank, slot) {
+    return patch.toBulks({ kind: 'user', bank, program: slot - 1 }, this.sendOptions());
+  }
+
+  storedNote(patch, bank, slot) {
+    return `It should be selectable as Bank MSB 63, LSB ${31 + bank}, program ${slot - 1}.`;
+  }
+
+  toSyx(patch) {
+    return new Uint8Array(this.sendMessages(patch).flat());
+  }
+
+  fromSyx(bytes, fallbackTarget) {
+    const bulks = splitSysex(bytes).map(parseMessage).filter((m) => m.type === 'bulk');
+    const header = bulks.find((m) => m.addr[0] === 0x11);
+    if (!header) throw new Error('No SEQTRAK sound header (11 mm nn) in this file.');
+    const part = header.addr[1] === 0x02 ? header.addr[2] : fallbackTarget;
+    const patch = Patch.fromBulks(this.spec, bulks, part);
+    return { patch, notes: this.receiveNotes(patch, bulks) };
+  }
+
+  // ---------- extra buttons ----------
+
+  get utilities() {
+    return [
+      { label: 'Identity request', title: 'Universal identity request; the reply shows in the log.', run: (io) => io.send(identityRequest()) },
+      {
+        label: 'Turn on SysEx transmit (USB)',
+        title: 'Writes System 00 00 10 = On. Off by default; needed for the SEQTRAK to send its knob moves as SysEx.',
+        run: (io) => io.send(parameterChange([0x00, 0x00, 0x10], [0x01], this.device)),
+      },
+    ];
+  }
+
+  /** Text for the log about a message nobody asked for (e.g. a knob turned on the device). */
+  describeIncoming(bytes) {
+    const msg = parseMessage(bytes);
+    if (msg.type === 'identity') return msg.isSeqtrak ? `Identity: SEQTRAK, version ${msg.version.toFixed(1)}` : 'Identity reply from another device';
+    if (msg.type === 'parameter') {
+      const hit = this.spec.identifyAddress([msg.addr[0], msg.addr[1], 0]);
+      if (hit) {
+        const param = hit.block.params.find((x) => x.offset === msg.addr[2]);
+        return `SEQTRAK changed ${hit.block.title}${Object.keys(hit.vars).length ? ' ' + JSON.stringify(hit.vars) : ''}: ${param ? param.name : 'offset ' + msg.addr[2]} = ${hex(msg.data)}`;
+      }
+    }
+    return null;
+  }
+
+  // ---------- front panel ----------
+
+  /**
+   * Pages for this patch: [{id, title, note?, sections:[{title, groups:[{title, controls}]}]}].
+   * Every parameter of every block in the patch is on exactly one control.
+   */
+  pages(patch) {
+    const out = [];
+    for (const page of this.layout.pages) {
+      if (!page.engines.includes(patch.engine)) continue;
+      const count = page.repeat ? page.repeat.count : 1;
+      for (let i = 0; i < count; i++) {
+        const vars = page.repeat ? { [page.repeat.var]: i } : {};
+        const sections = page.sections
+          .filter((s) => patch.instance(s.block, vars))
+          .map((s) => this.section(patch, s, vars));
+        if (!sections.length) continue;
+        let title = page.title.replace('{n}', i + 1);
+        if (page.id === 'element' && !patch.get('awm_element_osc', vars, 'element_assign')) title += ' (off)';
+        if (page.id === 'operator' && !patch.get('dx_operator', vars, 'on_off')) title += ' (off)';
+        out.push({ id: `${page.id}${page.repeat ? i : ''}`, title, sections });
+      }
+    }
+    return out;
+  }
+
+  section(patch, s, vars) {
+    const block = this.spec.block(s.block);
+    const typeParam = block.params.find((x) => x.values.kind === 'effect_type');
+    const fx = typeParam ? this.spec.effectParamNames(patch.get(s.block, vars, typeParam.id)) : null;
+    const placed = new Set(s.groups.flatMap((g) => g.params));
+    const groups = s.groups.map((g) => ({ title: g.title, params: g.params }));
+    const rest = block.params.filter((x) => !placed.has(x.id) && !isStringParam(x)).map((x) => x.id);
+    if (rest.length) groups.push({ title: 'Other', params: rest });
+    const addr = this.spec.blockAddress(s.block, block.address.mid.vars.some((v) => v.name === 'p') ? { ...vars, p: patch.part } : vars);
+    return {
+      title: block.title,
+      info: `${hex(addr)} · ${block.size} bytes · Data List p.${block.pages.join(', ')}`,
+      groups: groups.map((g) => ({
+        title: g.title,
+        controls: g.params.map((id) => this.control(patch, s.block, vars, block.params.find((x) => x.id === id), fx)),
+      })),
+    };
+  }
+
+  control(patch, blockId, vars, param, fx) {
+    const v = param.values || {};
+    const group = trackGroup(patch.part);
+    const fxEntry = v.kind === 'effect_param' && fx ? fx.find((x) => x.no === v.param_no) : null;
+    let label = param.name;
+    if (fxEntry) label = fxEntry.name && fxEntry.name !== '---' ? fxEntry.name : `P${v.param_no} (unused)`;
+    const c = {
+      key: `${blockId}|${JSON.stringify(vars)}|${param.id}`,
+      label,
+      available: this.spec.isAvailable(param, group),
+      title: [
+        `${param.name} · ${param.id} · offset 0x${param.offset.toString(16).toUpperCase()} · ${param.encoding}`,
+        `default ${Array.isArray(param.default) ? param.default.join(' ') : param.default}${param.range ? ` · range ${param.range.join('-')}` : ''}`,
+        param.notes, v.note, this.spec.isAvailable(param, group) ? null : 'Not used on this track type (Data List).',
+      ].filter(Boolean).join('\n'),
+      get: () => patch.get(blockId, vars, param.id),
+      // Returns the live-edit messages, and whether the panel must be rebuilt.
+      set: (value) => {
+        patch.set(blockId, vars, param.id, value);
+        return {
+          messages: [patch.parameterChangeFor(blockId, vars, param.id, patch.part, this.device)],
+          relayout: v.kind === 'effect_type' || ['element_assign', 'on_off'].includes(param.id),
+        };
+      },
+      format: (value) => this.formatValue(param, value, fxEntry),
+    };
+    if (param.encoding === 'pair_msb_lsb' && v.kind === 'effect_type') {
+      // Insertion A only offers types assignable to a single (insertion) slot.
+      const types = this.spec.effectTypes.filter((t) => blockId !== 'sound_insertion_a' || t.assignable.single);
+      c.kind = 'select';
+      c.options = types.map((t) => ({ value: [t.msb, t.lsb], label: `${t.category === '--' ? '' : t.category + ': '}${t.name}` }));
+    } else if (v.kind === 'enum' || (v.kind === 'table' && v.table === 'arp_presets') || param.id === 'algorithm') {
+      const [lo, hi] = param.range || [0, 127];
+      c.kind = 'select';
+      c.options = [];
+      for (let i = lo; i <= hi; i++) c.options.push({ value: i, label: this.formatValue(param, i, null) });
+    } else {
+      c.kind = 'range';
+      [c.min, c.max] = param.range || [0, 127];
+    }
+    return c;
+  }
+
+  formatValue(param, value, fxEntry) {
+    if (param.id === 'algorithm' && DX_ALGORITHMS[value]) return `${value + 1}: ${DX_ALGORITHMS[value]}`;
+    // Effect parameters: meaning comes from the effect type's parameter list (effect_params.json).
+    if (fxEntry) return fxEntry.values ? this.spec.format({ values: fxEntry.values, range: fxEntry.raw_range }, value) : String(value);
+    return this.spec.format(param, value);
+  }
+}

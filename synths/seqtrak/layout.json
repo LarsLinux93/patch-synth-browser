@@ -1,0 +1,706 @@
+{
+ "description": "Front-panel layout of the SEQTRAK sound editor: which parameters go in which page, section and group. Only ids from the spec's address_map.json; any parameter of a listed block that no group names is shown in an 'Other' group, so nothing is hidden.",
+ "pages": [
+  {
+   "id": "common",
+   "title": "Common",
+   "engines": [
+    "awm2",
+    "fm"
+   ],
+   "sections": [
+    {
+     "block": "sound_general",
+     "groups": [
+      {
+       "title": "Level",
+       "params": [
+        "volume",
+        "pan",
+        "dry_level",
+        "reverb_send",
+        "variation_send",
+        "velocity_sense_depth",
+        "velocity_sense_offset"
+       ]
+      },
+      {
+       "title": "Pitch",
+       "params": [
+        "note_shift",
+        "detune",
+        "pitch_bend_range_upper",
+        "pitch_bend_range_lower",
+        "micro_tuning_scale",
+        "micro_tuning_root"
+       ]
+      },
+      {
+       "title": "Play mode",
+       "params": [
+        "mono_poly_mode",
+        "key_assign_mode",
+        "trigger_gate_mode",
+        "legato_slope",
+        "portamento_switch",
+        "portamento_mode",
+        "portamento_time",
+        "portamento_time_mode"
+       ]
+      },
+      {
+       "title": "Filter",
+       "params": [
+        "filter_cutoff_frequency",
+        "filter_resonance_width"
+       ]
+      },
+      {
+       "title": "Amp EG",
+       "params": [
+        "aeg_attack_time",
+        "aeg_decay_time",
+        "aeg_sustain_level",
+        "aeg_release_time",
+        "aeg_decay_release_offset"
+       ]
+      },
+      {
+       "title": "Filter EG",
+       "params": [
+        "feg_attack_time",
+        "feg_decay_time",
+        "feg_sustain_level",
+        "feg_release_time",
+        "feg_depth"
+       ]
+      },
+      {
+       "title": "FM macros",
+       "params": [
+        "carrier_attack_offset",
+        "carrier_decay_offset",
+        "mod_amount_offset",
+        "freq_ratio_offset",
+        "feedback_offset"
+       ]
+      },
+      {
+       "title": "3-band EQ",
+       "params": [
+        "3bandeq_low_frequency",
+        "3bandeq_low_gain",
+        "3bandeq_mid_frequency",
+        "3bandeq_mid_gain",
+        "3bandeq_mid_q",
+        "3bandeq_high_frequency",
+        "3bandeq_high_gain"
+       ]
+      },
+      {
+       "title": "2-band EQ",
+       "params": [
+        "2bandeq_low_type",
+        "2bandeq_low_frequency",
+        "2bandeq_low_gain",
+        "2bandeq_low_q",
+        "2bandeq_high_type",
+        "2bandeq_high_frequency",
+        "2bandeq_high_gain",
+        "2bandeq_high_q",
+        "2bandeq_output_gain"
+       ]
+      },
+      {
+       "title": "Routing",
+       "params": [
+        "insertion_connect_type",
+        "insertion_fx_switch",
+        "element_pan_on_off"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "effects",
+   "title": "Effects",
+   "engines": [
+    "awm2",
+    "fm"
+   ],
+   "sections": [
+    {
+     "block": "sound_insertion_a",
+     "groups": [
+      {
+       "title": "Insertion A",
+       "params": [
+        "insertion_a_type",
+        "insertion_a_template_number",
+        "side_chain_part"
+       ]
+      },
+      {
+       "title": "Insertion A parameters",
+       "params": [
+        "insertion_a_parameter_1",
+        "insertion_a_parameter_2",
+        "insertion_a_parameter3",
+        "insertion_a_parameter4",
+        "insertion_a_parameter5",
+        "insertion_a_parameter6",
+        "insertion_a_parameter7",
+        "insertion_a_parameter8",
+        "insertion_a_parameter9",
+        "insertion_a_parameter_10",
+        "insertion_a_parameter_11",
+        "insertion_a_parameter_12",
+        "insertion_a_parameter_13",
+        "insertion_a_parameter_14",
+        "insertion_a_parameter_15",
+        "insertion_a_parameter_16",
+        "insertion_a_parameter_17",
+        "insertion_a_parameter_18",
+        "insertion_a_parameter_19",
+        "insertion_a_parameter_20",
+        "insertion_a_parameter_21",
+        "insertion_a_parameter_22",
+        "insertion_a_parameter_23",
+        "insertion_a_parameter_24"
+       ]
+      }
+     ]
+    },
+    {
+     "block": "sound_insertion_b",
+     "groups": [
+      {
+       "title": "Insertion B",
+       "params": [
+        "insertion_b_type",
+        "insertion_b_template_number"
+       ]
+      },
+      {
+       "title": "Insertion B parameters",
+       "params": [
+        "insertion_b_parameter_1",
+        "insertion_b_parameter_2",
+        "insertion_b_parameter_3",
+        "insertion_b_parameter_4",
+        "insertion_b_parameter_5",
+        "insertion_b_parameter_6",
+        "insertion_b_parameter_7",
+        "insertion_b_parameter_8",
+        "insertion_b_parameter_9",
+        "insertion_b_parameter_10",
+        "insertion_b_parameter_11",
+        "insertion_b_parameter_12",
+        "insertion_b_parameter_13",
+        "insertion_b_parameter_14",
+        "insertion_b_parameter_15",
+        "insertion_b_parameter_16",
+        "insertion_b_parameter_17",
+        "insertion_b_parameter_18",
+        "insertion_b_parameter_19",
+        "insertion_b_parameter_20",
+        "insertion_b_parameter_21",
+        "insertion_b_parameter_22",
+        "insertion_b_parameter_23",
+        "insertion_b_parameter_24"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lfo",
+   "title": "LFO",
+   "engines": [
+    "awm2"
+   ],
+   "sections": [
+    {
+     "block": "sound_lfo",
+     "groups": [
+      {
+       "title": "LFO",
+       "params": [
+        "lfo_wave",
+        "lfo_speed",
+        "lfo_tempo_sync",
+        "lfo_tempo_speed",
+        "lfo_phase",
+        "lfo_key_on_reset",
+        "lfo_play_mode",
+        "lfo_random_speed_depth"
+       ]
+      },
+      {
+       "title": "Envelope",
+       "params": [
+        "lfo_delay_time",
+        "lfo_fade_in_time",
+        "lfo_hold_time",
+        "lfo_fade_out_time"
+       ]
+      },
+      {
+       "title": "Destinations",
+       "params": [
+        "lfo_box1_destination",
+        "lfo_box1_depth",
+        "lfo_box2_destination",
+        "lfo_box2_depth",
+        "lfo_box3_destination",
+        "lfo_box3_depth"
+       ]
+      },
+      {
+       "title": "User wave",
+       "params": [
+        "user_wave_total_step",
+        "user_wave_slope",
+        "user_wave_step_value_1",
+        "user_wave_step_value_2",
+        "user_wave_step_value_3",
+        "user_wave_step_value_4",
+        "user_wave_step_value_5",
+        "user_wave_step_value_6",
+        "user_wave_step_value_7",
+        "user_wave_step_value_8",
+        "user_wave_step_value_9",
+        "user_wave_step_value_10",
+        "user_wave_step_value_11",
+        "user_wave_step_value_12",
+        "user_wave_step_value_13",
+        "user_wave_step_value_14",
+        "user_wave_step_value_15",
+        "user_wave_step_value_16"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "arp",
+   "title": "Arpeggio",
+   "engines": [
+    "awm2",
+    "fm"
+   ],
+   "sections": [
+    {
+     "block": "sound_arpeggiator",
+     "groups": [
+      {
+       "title": "Arpeggio",
+       "params": [
+        "arp_switch",
+        "arp_template",
+        "arp_type",
+        "arp_hold",
+        "arp_loop",
+        "arp_key_mode",
+        "arp_octave_range"
+       ]
+      },
+      {
+       "title": "Timing",
+       "params": [
+        "arp_unit_multiply",
+        "arp_quantize_value",
+        "arp_quantize_strength",
+        "swing_offset",
+        "arp_gate_time_rate"
+       ]
+      },
+      {
+       "title": "Velocity",
+       "params": [
+        "arp_vel_mode",
+        "arp_velocity_rate"
+       ]
+      },
+      {
+       "title": "Limits",
+       "params": [
+        "arp_note_limit_low",
+        "arp_note_limit_high",
+        "arp_velocity_limit_low",
+        "arp_velocity_limit_high"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "element",
+   "title": "Element {n}",
+   "engines": [
+    "awm2"
+   ],
+   "repeat": {
+    "var": "e",
+    "count": 8
+   },
+   "sections": [
+    {
+     "block": "awm_element_osc",
+     "groups": [
+      {
+       "title": "Oscillator",
+       "params": [
+        "element_assign",
+        "wave_select",
+        "wave_number",
+        "xa_control",
+        "element_group_number",
+        "alternate_group",
+        "trigger_gate_mode",
+        "half_damper_switch"
+       ]
+      },
+      {
+       "title": "Key and velocity zone",
+       "params": [
+        "note_limit_low",
+        "note_limit_high",
+        "velocity_limit_low",
+        "velocity_limit_high",
+        "velocity_cross_fade"
+       ]
+      },
+      {
+       "title": "Key on delay",
+       "params": [
+        "key_on_delay",
+        "key_on_delay_tempo_sync",
+        "key_on_delay_tempo"
+       ]
+      },
+      {
+       "title": "Output",
+       "params": [
+        "element_level",
+        "pan",
+        "random_pan_depth",
+        "alternate_pan_depth",
+        "scaling_pan_depth",
+        "insertion_effect_switch",
+        "output_select"
+       ]
+      },
+      {
+       "title": "Level sensitivity",
+       "params": [
+        "level_velocity_sensitivity",
+        "level_velocity_offset",
+        "level_sens_key_curve",
+        "level_key_follow_sensitivity"
+       ]
+      },
+      {
+       "title": "Level scaling",
+       "params": [
+        "level_scaling_break_point_1",
+        "level_scaling_break_point_2",
+        "level_scaling_break_point_3",
+        "level_scaling_break_point_4",
+        "level_scaling_offset_1",
+        "level_scaling_offset_2",
+        "level_scaling_offset_3",
+        "level_scaling_offset_4"
+       ]
+      },
+      {
+       "title": "Amp EG",
+       "params": [
+        "aeg_init_level",
+        "aeg_attack_time",
+        "aeg_attack_level",
+        "aeg_decay_1_time",
+        "aeg_decay_1_level",
+        "aeg_decay_2_time",
+        "aeg_decay_2_level",
+        "aeg_release_time",
+        "half_damper_time"
+       ]
+      },
+      {
+       "title": "Amp EG sensitivity",
+       "params": [
+        "aeg_time_velocity_segment",
+        "aeg_time_velocity_sensitivity",
+        "aeg_time_key_follow_sensitivity",
+        "aeg_time_key_follow_center_note",
+        "aeg_time_key_follow_sensitivity_release_adjustment"
+       ]
+      },
+      {
+       "title": "Pitch",
+       "params": [
+        "coarse_tune",
+        "fine_tune",
+        "pitch_velocity_sensitivity",
+        "random_pitch_depth",
+        "pitch_key_follow_sensitivity",
+        "pitch_key_follow_sensitivity_center_note",
+        "pitch_fine_scaling_sensitivity"
+       ]
+      },
+      {
+       "title": "Pitch EG",
+       "params": [
+        "peg_depth",
+        "peg_hold_level",
+        "peg_hold_time",
+        "peg_attack_level",
+        "peg_attack_time",
+        "peg_decay_1_level",
+        "peg_decay_1_time",
+        "peg_decay_2_level",
+        "peg_decay_2_time",
+        "peg_release_level",
+        "peg_release_time"
+       ]
+      },
+      {
+       "title": "Pitch EG sensitivity",
+       "params": [
+        "peg_time_velocity_sensitivity_segment",
+        "peg_time_velocity_sensitivity",
+        "peg_depth_velocity_sensitivity",
+        "peg_depth_velocity_sensitivity_curve",
+        "peg_time_key_follow_sensitivity",
+        "peg_time_key_follow_sensitivity_center_note"
+       ]
+      },
+      {
+       "title": "Element LFO range",
+       "params": [
+        "lfo_speed_range",
+        "lfo_extended_speed",
+        "lfo_box_switch"
+       ]
+      }
+     ]
+    },
+    {
+     "block": "awm_element_filter",
+     "groups": [
+      {
+       "title": "Filter",
+       "params": [
+        "filter_type",
+        "filter_cutoff_frequency",
+        "filter_resonance_width",
+        "filter_gain",
+        "distance",
+        "hpf_cutoff_frequency"
+       ]
+      },
+      {
+       "title": "Filter sensitivity",
+       "params": [
+        "filter_cutoff_velocity_sensitivity",
+        "filter_resonance_velocity_sensitivity",
+        "filter_cutoff_key_follow_sensitivity",
+        "hpf_cutoff_key_follow_sensitivity"
+       ]
+      },
+      {
+       "title": "Filter scaling",
+       "params": [
+        "filter_cutoff_scaling_break_point_1",
+        "filter_cutoff_scaling_break_point_2",
+        "filter_cutoff_scaling_break_point_3",
+        "filter_cutoff_scaling_break_point_4",
+        "filter_cutoff_scaling_offset_1",
+        "filter_cutoff_scaling_offset_2",
+        "filter_cutoff_scaling_offset_3",
+        "filter_cutoff_scaling_offset_4"
+       ]
+      },
+      {
+       "title": "Filter EG",
+       "params": [
+        "feg_depth",
+        "feg_hold_level",
+        "feg_hold_time",
+        "feg_attack_level",
+        "feg_attack_time",
+        "feg_decay_1_level",
+        "feg_decay_1_time",
+        "feg_decay_2_level",
+        "feg_decay_2_time",
+        "feg_release_level",
+        "feg_release_time"
+       ]
+      },
+      {
+       "title": "Filter EG sensitivity",
+       "params": [
+        "feg_time_velocity_sensitivity_segment",
+        "feg_time_velocity_sensitivity",
+        "feg_depth_velocity_sensitivity",
+        "feg_depth_velocity_sensitivity_curve",
+        "feg_time_key_follow_sensitivity",
+        "feg_time_key_follow_sensitivity_center_note"
+       ]
+      },
+      {
+       "title": "Element EQ",
+       "params": [
+        "eq_type",
+        "eq_q",
+        "eq_1_frequency",
+        "eq_1_gain",
+        "eq_2_frequency",
+        "eq_2_gain"
+       ]
+      },
+      {
+       "title": "Element LFO",
+       "params": [
+        "lfo_wave",
+        "lfo_speed",
+        "lfo_key_on_sync",
+        "lfo_key_on_delay_time",
+        "lfo_fade_in_time",
+        "lfo_amod_depth",
+        "lfo_pmod_depth",
+        "lfo_fmod_depth"
+       ]
+      },
+      {
+       "title": "Common LFO depth",
+       "params": [
+        "common_lfo_phase_offset",
+        "common_lfo_box1_depth_ratio",
+        "common_lfo_box2_depth_ratio",
+        "common_lfo_box3_depth_ratio"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "fm",
+   "title": "FM",
+   "engines": [
+    "fm"
+   ],
+   "sections": [
+    {
+     "block": "dx_common",
+     "groups": [
+      {
+       "title": "Voice",
+       "params": [
+        "algorithm",
+        "pitch_bend_sensitivity"
+       ]
+      },
+      {
+       "title": "LFO",
+       "params": [
+        "lfo_wave",
+        "lfo_speed",
+        "lfo_delay",
+        "lfo_pmd"
+       ]
+      },
+      {
+       "title": "Pitch EG",
+       "params": [
+        "peg_rate_1",
+        "peg_rate_2",
+        "peg_rate_3",
+        "peg_rate_4",
+        "peg_level_1",
+        "peg_level_2",
+        "peg_level_3",
+        "peg_level_4"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "operator",
+   "title": "Operator {n}",
+   "engines": [
+    "fm"
+   ],
+   "repeat": {
+    "var": "o",
+    "count": 4
+   },
+   "sections": [
+    {
+     "block": "dx_operator",
+     "groups": [
+      {
+       "title": "Operator",
+       "params": [
+        "on_off",
+        "level_output_level",
+        "level_velocity_sensitivity",
+        "level_feedback_level",
+        "level_feedback_type"
+       ]
+      },
+      {
+       "title": "Frequency",
+       "params": [
+        "freq_mode",
+        "freq_coarse",
+        "freq_fine",
+        "freq_detune"
+       ]
+      },
+      {
+       "title": "EG",
+       "params": [
+        "eg_rate_1",
+        "eg_rate_2",
+        "eg_rate_3",
+        "eg_rate_4",
+        "eg_level_1",
+        "eg_level_2",
+        "eg_level_3",
+        "eg_level_4",
+        "eg_keyboard_rate_scaling"
+       ]
+      },
+      {
+       "title": "Keyboard level scaling",
+       "params": [
+        "keyboard_level_scaling_left_depth",
+        "keyboard_level_scaling_right_depth",
+        "keyboard_level_scaling_left_curve",
+        "keyboard_level_scaling_right_curve"
+       ]
+      },
+      {
+       "title": "Modulation",
+       "params": [
+        "lfo_amd_depth",
+        "lfo_pmd_on_off",
+        "peg_on_off"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

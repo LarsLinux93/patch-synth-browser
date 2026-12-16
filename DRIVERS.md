@@ -1,0 +1,55 @@
+# Adding a synth
+
+A synth is a folder under `synths/` with a module that exports `createDriver(opts)`. Register it in
+`src/synths.js`. The page (`src/app.js`) only uses the driver object described here, so nothing
+outside the synth's folder has to change.
+
+Keep the synth's knowledge in data where you can: the SEQTRAK driver reads addresses, sizes, ranges,
+defaults and value names from a JSON spec, and its front-panel grouping from `layout.json`.
+
+## The driver object
+
+| Member | What the page does with it |
+|---|---|
+| `id`, `name` | Shown in the synth picker; `id` goes in share links (`?synth=`). |
+| `portHint` | RegExp used to pre-select the synth's MIDI ports by name. |
+| `targets`, `defaultTarget` | Choices for "Track" (`[{value, label}]`): where a patch is read from and sent to. |
+| `settings` | `{key: {label, type: 'number'\|'select'\|'checkbox', value, min?, max?, options?, title?}}`. The page edits `value` in place. |
+| `utilities` | Extra buttons: `[{label, title, run(io)}]`. |
+| `store` | `{banks: [{value, label}], slots: n}` for "Store to". |
+| `newPatch(target)` | Returns a patch at the documented defaults. |
+| `readPatch(io, target)` | Async. Requests the patch from the synth; returns `{patch, notes}`. |
+| `sendMessages(patch)` | SysEx messages that load the patch into its target. |
+| `storeMessages(patch, bank, slot)` | SysEx messages that store it to a user slot. |
+| `storedNote(patch, bank, slot)` | Text shown after storing. |
+| `toSyx(patch)`, `fromSyx(bytes, target)` | `.syx` export, and import returning `{patch, notes}`. |
+| `getName(patch)`, `setName(patch, name)` | `setName` returns the live-edit messages. |
+| `describe(patch)` | One line about the patch. |
+| `describeIncoming(bytes)` | Text for the log about unrequested SysEx, or `null`. |
+| `pages(patch)` | The front panel, see below. |
+
+A patch is opaque to the page: only the driver reads or changes it.
+
+`io` is `{send(bytes), sendAll(list), collect(isLast, {idleMs, maxMs})}`. `collect` resolves with the
+SysEx messages that arrived until `isLast(bytes)` was true or the synth went quiet.
+
+## Pages, sections, groups, controls
+
+```
+pages(patch) -> [{ id, title, sections: [{ title, info, groups: [{ title, controls: [control] }] }] }]
+
+control = {
+  key,              // unique and stable, e.g. "dx_operator|{\"o\":0}|eg_rate_1"
+  label, title,     // name and tooltip
+  available,        // false: shown struck through (unused on this target)
+  kind: 'range' | 'select',
+  min, max,         // for 'range'
+  options,          // for 'select': [{ value, label }]; value can be any JSON value
+  get(),            // current raw value
+  set(value),       // stores it; returns { messages, relayout }
+  format(value),    // text shown next to the control
+}
+```
+
+`messages` are sent at once when live edit is on. `relayout: true` makes the page rebuild the panel,
+for example after an effect type change renames the effect's parameters.
