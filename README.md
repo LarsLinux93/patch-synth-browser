@@ -84,20 +84,23 @@ One-click tests for the load and save routines. Run them in order and use **Copy
 
 | Check | What it does | Expected |
 |---|---|---|
-| 1. Round trip | Reads the track, sends it back unchanged, reads it again. | PASS: all blocks match. |
+| 1. Round trip | Reads the track, changes the volume by one step, sends it, reads it again, then sends the original back. | PASS: all blocks match the changed sound. |
 | 2. Init to track | Sends a new init patch to the track and reads it back. | PASS, or a list of what the SEQTRAK changed. |
 | 3. Read user slot | Dumps the chosen user slot. | INFO: the name and blocks, or "no blocks" for an empty slot. |
-| 4. Store and verify | Stores the patch in the editor to the chosen slot (overwrites it, asks first), dumps the slot and compares. | PASS. |
+| 4. Store and verify | Stores the patch in the editor, renamed "CHK hh:mm:ss", to the chosen slot (overwrites it, asks first), dumps the slot and compares. | PASS. |
 
 Then, by hand: power the SEQTRAK off and on, and run check 3 on the same slot. The sound should still be there.
 
-If storing fails, try these settings under "Connect" one at a time and run check 4 again:
+Findings from the first hardware test (2026-12-16) are built in:
 
-- **Send Format Version block.** It is on by default. It reuses the 4 bytes from the last read, so read a track
-  first (check 1 does).
-- **Arpeggiator in user store: leave out.** In user memory every block is addressed as part 0, but the arpeggiator
-  block is listed for parts 7-9 only, so the SEQTRAK may reject it (spec GAPS #7).
-- **Checksum.** Use the mode that the read reports as valid.
+- **Checksum.** The SEQTRAK's bulk checksum covers the model ID, address and data, but not the byte count.
+  Bulk sets with any other checksum are ignored, while single parameter changes (no checksum) still work.
+- **Names** are UTF-8 packed 8-to-7: a byte with the top bits, then 7 bytes ("hats08" = `00 68 61 74 73 30 38 00`).
+- **User slots have no arpeggiator block**, so it is left out when storing (setting "Arpeggiator in user store").
+- **Format Version** read from the SEQTRAK: `01 01 00 00`. It is reused when sending.
+
+Checks 1 and 4 change something before sending (volume, or a "CHK hh:mm:ss" name), so a PASS proves the SEQTRAK
+accepted the data.
 
 For FM sounds it is not documented how the DX blocks are addressed in user memory (spec GAPS #34). Check 4 with
 an FM patch on the DX track shows what comes back.

@@ -69,7 +69,7 @@ test('readPatch sends a dump request and builds the patch from the reply', async
   const { patch, notes } = await driver.readPatch(io, 8);
   assert.deepEqual(sent[0], [0xf0, 0x43, 0x20, 0x7f, 0x1c, 0x0c, 0x11, 0x02, 0x08, 0xf7]);
   assert.equal(patch.name.trim(), 'FromDevice');
-  assert.match(notes[0], /withModel 2\d\/2\d/);
+  assert.match(notes[0], /modelAddressData 2\d\/2\d/);
 });
 
 test('store addresses blocks as part 0 under a user bank header', () => {

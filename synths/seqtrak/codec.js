@@ -76,16 +76,53 @@ export function isStringParam(param) {
 }
 
 /**
+ * Names are "UTF8 (7-bit encoded)" (Data List p.124, 140, 153). A SEQTRAK dump
+ * shows the usual Yamaha 8-to-7 packing: groups of 8 bytes, a first byte that
+ * holds the top bit of the next 7 bytes, then those 7 bytes' low 7 bits.
+ * Seen on hardware: "hats08" arrives as 00 68 61 74 73 30 38 00.
+ * Which bit of the first byte belongs to which byte is not documented; here
+ * bit i belongs to byte i. Plain ASCII never sets those bits, so it is safe.
+ */
+export function unpack7(bytes) {
+  const out = [];
+  for (let g = 0; g < bytes.length; g += 8) {
+    const msbs = bytes[g];
+    for (let i = 0; i < 7 && g + 1 + i < bytes.length; i++) {
+      out.push((bytes[g + 1 + i] & 0x7f) | (((msbs >> i) & 1) << 7));
+    }
+  }
+  return out;
+}
+
+/** Inverse of unpack7; the result is cut or padded with 0 to `size` bytes. */
+export function pack7(raw, size) {
+  const out = [];
+  for (let g = 0; g < raw.length; g += 7) {
+    const chunk = raw.slice(g, g + 7);
+    let msbs = 0;
+    chunk.forEach((b, i) => { msbs |= ((b >> 7) & 1) << i; });
+    out.push(msbs, ...chunk.map((b) => b & 0x7f));
+  }
+  while (out.length < size) out.push(0);
+  return out.slice(0, size);
+}
+
+/** Longest name, in UTF-8 bytes, that fits a packed field of `size` bytes. */
+export function packedCapacity(size) {
+  return Math.floor(size / 8) * 7 + Math.max(0, (size % 8) - 1);
+}
+
+/**
  * Write a parameter's value into a block's data array (in place).
- * Strings are stored one 7-bit character per byte, padded with 0.
+ * Strings are UTF-8, packed 8-to-7 (see unpack7), padded with 0.
  */
 export function writeParam(data, param, value) {
   if (isStringParam(param)) {
-    const s = String(value ?? '');
-    for (let i = 0; i < param.size; i++) {
-      const code = i < s.length ? s.charCodeAt(i) : 0;
-      data[param.offset + i] = code < 0x80 ? code : 0x3f; // '?' for non-ASCII (7-bit packing of UTF-8 is undocumented)
-    }
+    let raw = Array.from(new TextEncoder().encode(String(value ?? '')));
+    const cap = packedCapacity(param.size);
+    while (raw.length > cap) raw = Array.from(new TextEncoder().encode(new TextDecoder().decode(new Uint8Array(raw)).slice(0, -1)));
+    const bytes = pack7(raw, param.size);
+    for (let i = 0; i < param.size; i++) data[param.offset + i] = bytes[i];
     return;
   }
   const bytes = encodeValue(param.encoding, value);
@@ -95,13 +132,9 @@ export function writeParam(data, param, value) {
 /** Read a parameter's value from a block's data array. */
 export function readParam(data, param) {
   if (isStringParam(param)) {
-    let s = '';
-    for (let i = 0; i < param.size; i++) {
-      const c = data[param.offset + i] & 0x7f;
-      if (c === 0) break;
-      s += String.fromCharCode(c);
-    }
-    return s.replace(/\s+$/, '');
+    const raw = unpack7(data.slice(param.offset, param.offset + param.size));
+    const end = raw.indexOf(0);
+    return new TextDecoder().decode(new Uint8Array(end < 0 ? raw : raw.slice(0, end))).replace(/\s+$/, '');
   }
   return decodeValue(param.encoding, data.slice(param.offset, param.offset + param.size));
 }

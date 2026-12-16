@@ -46,7 +46,7 @@ test('bulk dump frames and parses back', () => {
   assert.deepEqual(parsed.addr, [0x31, 0x17, 0x00]);
   assert.deepEqual(parsed.data, data);
   assert.equal(parsed.countMatches, true);
-  assert.equal(parsed.checksumOk.withModel, true);
+  assert.equal(parsed.checksumOk.modelAddressData, true);
 });
 
 test('dump request for the sound edit buffer of SYNTH 1', () => {
@@ -100,7 +100,7 @@ test('patch survives a bulk round trip byte for byte', () => {
   const msgs = a.toBulks({ kind: 'editBuffer', part: 9 });
   const stream = msgs.flat();
   const parsed = splitSysex(stream).map(parseMessage);
-  assert.ok(parsed.every((m) => m.type === 'bulk' && m.checksumOk.withModel));
+  assert.ok(parsed.every((m) => m.type === 'bulk' && m.checksumOk.modelAddressData));
   assert.deepEqual(parsed[0].addr, [0x11, 0x02, 0x09]);
   assert.deepEqual(parsed.at(-1).addr, [0x12, 0x02, 0x09]);
   const b = Patch.fromBulks(spec, parsed, 9);

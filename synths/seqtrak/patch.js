@@ -158,7 +158,7 @@ export class Patch {
    * User memory: blocks are addressed with p = 0. DX blocks have no part in their
    * address, so they are sent unchanged (how the SEQTRAK files them is a hardware test).
    */
-  toBulks(target, { device = 0, checksumMode = 'withModel', includeFormatVersion = false } = {}) {
+  toBulks(target, { device = 0, checksumMode = 'modelAddressData', includeFormatVersion = false } = {}) {
     let mm, nn, p;
     if (target.kind === 'editBuffer') {
       mm = BULK_TARGET.soundEditBuffer;
