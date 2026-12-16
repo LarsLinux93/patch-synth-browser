@@ -89,3 +89,12 @@ test('check 1 reports when the device ignores a bulk set (wrong checksum)', asyn
   assert.equal(r.ok, false);
   assert.match(r.lines.join('\n'), /ignored the bulk set/);
 });
+
+test('reserved-byte differences are information, not failures', () => {
+  const a = driver.newPatch(7);
+  const b = driver.newPatch(7);
+  b.instance('sound_lfo').data[0x0d] = 0;
+  const r = driver.compareReport('t', a, b);
+  assert.equal(r.ok, true);
+  assert.match(r.lines.join('\n'), /Information only, 1 differences in reserved bytes/);
+});

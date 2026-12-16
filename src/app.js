@@ -321,8 +321,13 @@ function renderChecks() {
 
 async function runCheck(c) {
   if (!midiReady()) return;
-  if (c.needsPatch && !state.patch) { status('Load or create a patch first (it is what check 4 stores).', true); return; }
   const report = $('check-report');
+  if (c.needsPatch && !state.patch) {
+    const msg = `${c.label} needs a patch in the editor: read one from the synth, create an init patch, or open one from the browser, then run it again.`;
+    report.append(`== ${c.label} · ${new Date().toLocaleString()}\nNOT RUN\n${msg}\n\n`);
+    status(msg, true);
+    return;
+  }
   report.append(`== ${c.label} · ${new Date().toLocaleString()}\n`);
   status(`Running ${c.label}…`);
   try {
