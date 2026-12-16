@@ -98,3 +98,23 @@ test('reserved-byte differences are information, not failures', () => {
   assert.equal(r.ok, true);
   assert.match(r.lines.join('\n'), /Information only, 1 differences in reserved bytes/);
 });
+
+test('empty user slots that repeat the previous slot are detected', async () => {
+  const dev = new FakeSeqtrak();
+  dev.echoEmpty = true;
+  const a = driver.newPatch(7);
+  driver.setName(a, 'Sound A');
+  const b = driver.newPatch(7);
+  driver.setName(b, 'Sound B');
+  dev.load(driver.storeMessages(a, 4, 1));
+  dev.load(driver.storeMessages(b, 4, 2));
+  dev.load(driver.storeMessages(b, 4, 4)); // a real duplicate of slot 2, after an empty slot 3
+  dev.load(driver.storeMessages(b, 4, 5)); // and right after slot 4
+  const items = [];
+  await driver.listBank(dev.io(), 'user:4', { from: 1, to: 6, onItem: (i) => items.push(i) });
+  assert.deepEqual(items.map((i) => [i.slot, i.empty, i.name]), [
+    [1, false, 'Sound A'], [2, false, 'Sound B'], [3, true, ''], [4, false, 'Sound B'], [5, false, 'Sound B'], [6, true, ''],
+  ]);
+  assert.ok(items[2].echo);
+  assert.match(items[4].notes.at(-1), /confirmed by a re-check/);
+});

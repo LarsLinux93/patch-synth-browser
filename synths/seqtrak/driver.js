@@ -334,9 +334,39 @@ class SeqtrakDriver {
       return;
     }
     const bank = Number(arg);
+    const seen = []; // slots of this listing that hold a real sound, newest last
     for (let slot = from; slot <= to && !signal.aborted; slot++) {
-      onItem(await this.readUserSlot(io, bank, slot));
+      const item = await this.checkedUserSlot(io, bank, slot, seen);
+      if (!item.empty) seen.push(item);
+      onItem(item);
     }
+  }
+
+  /**
+   * Read a user slot and decide whether it is empty. The SEQTRAK answers a dump request for
+   * an empty slot with the blocks of the user slot it read last, under the requested slot's
+   * header (hardware, 2026-12-16). So a reply that repeats the previous read is suspect: read
+   * a different known sound, then the slot again. If it now repeats that sound, it is empty.
+   * @param {object[]} known  earlier items of real sounds in this bank (for the re-check)
+   */
+  async checkedUserSlot(io, bank, slot, known = [], idleMs = 400) {
+    const before = this.lastSlotRead;
+    const item = await this.readUserSlot(io, bank, slot, idleMs);
+    // Reading the same slot twice in a row gives the same blocks for a good reason.
+    if (item.empty || !before || before.key === `${bank}:${slot}` || item.signature !== before.signature) return item;
+    const ref = [...known].reverse().find((k) => k.signature !== item.signature && k.slot !== slot);
+    if (!ref) {
+      item.uncertain = true;
+      item.notes = [...item.notes, 'Same blocks as the previous read, and no different sound to re-check with: this slot may be empty.'];
+      return item;
+    }
+    await this.readUserSlot(io, bank, ref.slot, idleMs);
+    const again = await this.readUserSlot(io, bank, slot, idleMs);
+    if (again.signature === ref.signature) {
+      return { slot, name: '', empty: true, echo: true, bulks: again.bulks, notes: [`Empty: the reply repeated the slot read before it (re-checked with slot ${ref.slot}).`] };
+    }
+    again.notes = [...again.notes, `Same sound as the slot before it, confirmed by a re-check with slot ${ref.slot}.`];
+    return again;
   }
 
   /** Dump one user slot. Resolves with {slot, name, empty, bulks, notes}. */
@@ -352,8 +382,11 @@ class SeqtrakDriver {
     const patch = Patch.fromBulks(this.spec, bulks, 0);
     if (patch.formatVersion) this.lastFormatVersion = patch.formatVersion;
     const { group, category } = this.category(patch);
+    // The blocks without header and footer: equal signatures = the same stored data.
+    const signature = blocks.map((m) => hex([...m.addr, ...m.data])).join('|');
+    this.lastSlotRead = { key: `${bank}:${slot}`, signature };
     return {
-      slot, name: patch.name.trim(), engine: patch.engine, empty: false, bulks, notes: this.receiveNotes(patch, bulks),
+      slot, name: patch.name.trim(), engine: patch.engine, empty: false, bulks, signature, notes: this.receiveNotes(patch, bulks),
       category: this.categoryNames(group)[category] || `category ${category + 1}`,
       group: (CATEGORY_GROUPS.find((g) => g.value === group) || {}).label,
     };

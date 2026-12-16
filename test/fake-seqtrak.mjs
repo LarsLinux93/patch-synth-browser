@@ -29,7 +29,21 @@ export class FakeSeqtrak {
     if (bytes[0] !== 0xf0 || bytes[1] !== 0x43) return;
     const kind = bytes[2] >> 4;
     if (kind === 2 && bytes[6] === 0x11) {
-      const set = this.sets.get(this.key(bytes[7], bytes[8]));
+      let set = this.sets.get(this.key(bytes[7], bytes[8]));
+      const user = bytes[7] >= 0x03;
+      // Like the real SEQTRAK: an empty user slot answers with the last user slot read,
+      // under the requested slot's header and footer.
+      if (!set && user && this.echoEmpty && this.lastUser) {
+        set = this.lastUser.map((m) => {
+          if (m[8] !== 0x11 && m[8] !== 0x12) return m;
+          const r = [...m];
+          r[9] = bytes[7];
+          r[10] = bytes[8];
+          r[r.length - 2] = checksum(r.slice(7, -2));
+          return r;
+        });
+      }
+      if (set && user) this.lastUser = set;
       if (set) setTimeout(() => set.forEach((m) => this.emit(m)), 1);
       return;
     }
