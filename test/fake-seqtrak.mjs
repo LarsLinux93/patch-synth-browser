@@ -1,6 +1,9 @@
+import { parseMessage } from '../synths/seqtrak/sysex.js';
+
 // A pretend SEQTRAK for tests: keeps bulk sets per header address and replays
-// them on a dump request. It follows the Data List as this repo reads it, so it
-// checks the editor's logic, not the real device.
+// them on a dump request. Like the real SEQTRAK, it ignores a bulk set if any
+// checksum is wrong (model + address + data, seen on hardware). It checks the
+// editor's logic, not the real device.
 
 export class FakeSeqtrak {
   constructor() {
@@ -35,7 +38,7 @@ export class FakeSeqtrak {
       if (addrHigh === 0x11) this.pending = [bytes];
       else if (this.pending) this.pending.push(bytes);
       if (addrHigh === 0x12 && this.pending) {
-        this.load(this.pending);
+        if (this.pending.every((m) => parseMessage(m).checksumOk.modelAddressData)) this.load(this.pending);
         this.pending = null;
       }
     }

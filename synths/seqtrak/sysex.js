@@ -27,6 +27,8 @@ export function checksum(bytes) {
 }
 
 export const CHECKSUM_MODES = {
+  // 0C ah am al data: what a SEQTRAK sends (checked on hardware, 2026-12-16)
+  modelAddressData: (bh, bl, addr, data) => checksum([MODEL_ID, ...addr, ...data]),
   // bh bl 0C ah am al data  (spec/protocol.json)
   withModel: (bh, bl, addr, data) => checksum([bh, bl, MODEL_ID, ...addr, ...data]),
   // bh bl ah am al data  (literal reading of the Data List sentence)
@@ -49,7 +51,7 @@ export function dumpRequest(addr, device = 0) {
 }
 
 /** F0 43 0n 7F 1C bh bl 0C ah am al dd.. cc F7 */
-export function bulkDump(addr, data, device = 0, checksumMode = 'withModel') {
+export function bulkDump(addr, data, device = 0, checksumMode = 'modelAddressData') {
   const count = data.length + 4; // Model ID + 3 address bytes + data
   const bh = (count >> 7) & 0x7f;
   const bl = count & 0x7f;

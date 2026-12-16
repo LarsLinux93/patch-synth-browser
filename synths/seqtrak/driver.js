@@ -51,24 +51,25 @@ class SeqtrakDriver {
     this.settings = {
       device: { label: 'Device no.', type: 'number', min: 0, max: 15, value: 0, title: 'Low nibble of the SysEx status byte (spec GAPS #1). Try 0 first.' },
       checksum: {
-        label: 'Checksum', type: 'select', value: 'withModel',
+        label: 'Checksum', type: 'select', value: 'modelAddressData',
         options: [
+          { value: 'modelAddressData', label: 'model + address + data (what the SEQTRAK uses)' },
           { value: 'withModel', label: 'count + model + address + data' },
           { value: 'withoutModel', label: 'count + address + data' },
         ],
-        title: 'Which bytes the bulk checksum covers. After a read, the notes say which one the SEQTRAK uses.',
+        title: 'Which bytes the bulk checksum covers. A SEQTRAK dump showed model + address + data; the other two are the earlier readings of the Data List, kept for comparison.',
       },
       includeFormatVersion: {
         label: 'Send Format Version block', type: 'checkbox', value: true,
         title: 'A bulk set is documented as header, Format Version, blocks, footer. Its 4 data bytes are undocumented, so the bytes from the last read are reused; nothing is sent until something has been read.',
       },
       userArpeggiator: {
-        label: 'Arpeggiator in user store', type: 'select', value: 'include',
+        label: 'Arpeggiator in user store', type: 'select', value: 'omit',
         options: [
-          { value: 'include', label: 'include (as part 0)' },
           { value: 'omit', label: 'leave out' },
+          { value: 'include', label: 'include (as part 0)' },
         ],
-        title: 'In user memory every block is part 0 (DL p.120), but the arpeggiator block is listed for parts 7-9 only (DL p.119, GAPS #7). If storing fails, try leaving it out.',
+        title: 'A user-slot dump from a SEQTRAK has no arpeggiator block (seen on hardware), so it is left out of user stores.',
       },
     };
     this.store = {
@@ -167,6 +168,13 @@ class SeqtrakDriver {
     return { patch, notes: this.receiveNotes(patch, bulks) };
   }
 
+  /** An independent copy of a patch (via its own bulk messages). */
+  clone(patch) {
+    const copy = Patch.fromBulks(this.spec, patch.toBulks({ kind: 'editBuffer', part: patch.part }, { includeFormatVersion: true }).map(parseMessage), patch.part);
+    copy.formatVersion = patch.formatVersion;
+    return copy;
+  }
+
   // ---------- browser ----------
 
   /** Banks the browser can list for a target track. */
@@ -252,13 +260,19 @@ class SeqtrakDriver {
       {
         id: 'roundtrip',
         label: '1. Round trip',
-        title: 'Read the track, send it back unchanged, read it again. The bytes should match.',
+        title: 'Read the track, change its volume by one step, send it, read it again, then put the original back. Proves that the SEQTRAK accepts a whole-sound bulk set.',
         run: async (io, ctx) => {
           const a = await this.readPatch(io, ctx.target);
-          await io.sendAll(this.sendMessages(a.patch, ctx.target));
+          const changed = this.clone(a.patch);
+          const vol = changed.get('sound_general', {}, 'volume');
+          changed.set('sound_general', {}, 'volume', vol >= 127 ? vol - 1 : vol + 1);
+          await io.sendAll(this.sendMessages(changed, ctx.target));
           await wait(300);
           const b = await this.readPatch(io, ctx.target);
-          return this.compareReport(`Track ${TRACK_NAMES[ctx.target]}: read, sent back, read again.`, a.patch, b.patch, [...a.notes, ...b.notes]);
+          await io.sendAll(this.sendMessages(a.patch, ctx.target)); // restore
+          const r = this.compareReport(`Track ${TRACK_NAMES[ctx.target]}: read, volume ${vol} -> ${changed.get('sound_general', {}, 'volume')}, sent, read again (original sent back afterwards).`, changed, b.patch, [...a.notes, ...b.notes]);
+          if (b.patch.get('sound_general', {}, 'volume') === vol) r.lines.splice(1, 0, 'The volume did not change: the SEQTRAK ignored the bulk set.');
+          return r;
         },
       },
       {
@@ -293,12 +307,19 @@ class SeqtrakDriver {
           if (!ctx.confirm(`Overwrite User ${ctx.bank} slot ${ctx.slot} with "${ctx.patch.name.trim()}" for this check?`)) {
             return { ok: false, lines: ['Cancelled.'] };
           }
-          await io.sendAll(this.storeMessages(ctx.patch, ctx.bank, ctx.slot));
+          // Store a copy with a marker name, so the dump proves the store happened.
+          const marked = this.clone(ctx.patch);
+          const stamp = `CHK ${new Date().toTimeString().slice(0, 8)}`;
+          marked.set('sound_name', {}, 'sound_name', stamp);
+          await io.sendAll(this.storeMessages(marked, ctx.bank, ctx.slot));
           await wait(500);
           const item = await this.readUserSlot(io, ctx.bank, ctx.slot, 1500);
-          if (item.empty) return { ok: false, lines: [`Stored "${ctx.patch.name.trim()}" to User ${ctx.bank} slot ${ctx.slot}, but the slot dump returned no blocks.`, ...item.notes] };
+          if (item.empty) return { ok: false, lines: [`Stored "${stamp}" to User ${ctx.bank} slot ${ctx.slot}, but the slot dump returned no blocks.`, ...item.notes] };
           const got = Patch.fromBulks(this.spec, item.bulks, ctx.patch.part);
-          return this.compareReport(`Stored "${ctx.patch.name.trim()}" (${ctx.patch.engine}) to User ${ctx.bank} slot ${ctx.slot}, then dumped the slot.`, ctx.patch, got, item.notes);
+          if (this.settings.userArpeggiator.value === 'omit') marked.blocks.delete('sound_arpeggiator');
+          const r = this.compareReport(`Stored "${ctx.patch.name.trim()}" (${ctx.patch.engine}) as "${stamp}" to User ${ctx.bank} slot ${ctx.slot}, then dumped the slot.`, marked, got, item.notes);
+          if (got.name !== stamp) r.lines.splice(1, 0, `The slot's name is "${got.name}", not "${stamp}": the store did not arrive.`);
+          return r;
         },
       },
     ];

@@ -51,7 +51,7 @@ test('checks pass against a device that behaves as documented', async () => {
   }
   const again = await driver.checks.find((c) => c.id === 'readslot').run(io, ctx);
   assert.equal(again.ok, null);
-  assert.match(again.lines[0], /User 16 slot 128: "On Track"/);
+  assert.match(again.lines[0], /User 16 slot 128: "CHK \d\d:\d\d:\d\d"/);
 });
 
 test('compare report names the parameters that differ', () => {
@@ -78,4 +78,14 @@ test('Format Version from a read is reused for patches without one; arpeggiator 
   assert.ok(!d.storeMessages(init, 1, 1).some((m) => m[8] === 0x31 && m[9] === 0x50));
   d.settings.userArpeggiator.value = 'include';
   assert.ok(d.storeMessages(init, 1, 1).some((m) => m[8] === 0x31 && m[9] === 0x50));
+});
+
+test('check 1 reports when the device ignores a bulk set (wrong checksum)', async () => {
+  const d = await createDriver({ loadJson: loadAnyJson });
+  const dev = new FakeSeqtrak();
+  dev.load(d.sendMessages(d.newPatch(7), 7));
+  d.settings.checksum.value = 'withModel';
+  const r = await d.checks[0].run(dev.io(), { target: 7 });
+  assert.equal(r.ok, false);
+  assert.match(r.lines.join('\n'), /ignored the bulk set/);
 });
