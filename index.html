@@ -9,122 +9,62 @@
 <script type="module" src="src/app.js"></script>
 </head>
 <body>
-<header>
-  <h1>patch-synth-browser</h1>
-  <p>A plain patch editor for hardware synths, over MIDI System Exclusive.
-    Synth: <select id="synth"></select> <span id="status">Loading…</span></p>
+<header class="bar">
+  <strong class="logo">patch-synth-browser</strong>
+  <button id="midi-on">Connect MIDI</button>
+  <label>In <select id="midi-in"></select></label>
+  <label>Out <select id="midi-out"></select></label>
+  <label>Track <select id="target"></select></label>
+  <span id="status">Loading…</span>
+  <a class="right" href="debug.html">debug</a>
 </header>
 
-<fieldset id="setup">
-  <legend>1. Connect</legend>
-  <p>
-    <button id="midi-on">Enable MIDI</button>
-    <label>In <select id="midi-in"></select></label>
-    <label>Out <select id="midi-out"></select></label>
-  </p>
-  <p id="settings"></p>
-  <p id="utilities"></p>
-</fieldset>
+<main class="editor">
+  <aside id="sounds">
+    <h2>Sounds</h2>
+    <p><select id="browse-bank"></select></p>
+    <p class="user-only">
+      <label>slots <input id="browse-from" type="number" min="1" value="1"></label>
+      <label>to <input id="browse-to" type="number" min="1" value="128"></label>
+    </p>
+    <p class="user-only"><button id="browse-list">List</button> <button id="browse-stop" disabled>Stop</button> <span id="browse-status"></span></p>
+    <p><select id="browse-category"></select></p>
+    <p><input id="browse-filter" placeholder="filter by name"></p>
+    <ol id="sound-list"></ol>
+    <p class="hint">Click a sound to select it on the track and edit it.</p>
+  </aside>
 
-<fieldset id="source">
-  <legend>2. Load a patch</legend>
-  <p>
-    <label>Track <select id="target"></select></label>
-    <button id="read">Read from synth</button>
-    <button id="init">New init patch</button>
-    <label>Import .syx <input id="import" type="file" accept=".syx"></label>
-    <small>(a sound, or a bank such as a DX7 cartridge)</small>
-  </p>
-</fieldset>
+  <section id="patch">
+    <div class="row">
+      <button id="read" title="Read the sound that is on the track now">Read track</button>
+      <button id="init" title="A new patch from the documented defaults">Init</button>
+      <label class="file" title="Load a sound from a .syx file">Import .syx<input id="import" type="file" accept=".syx"></label>
+      <span class="sep"></span>
+      <button id="send" title="Send the whole patch to the track">Send</button>
+      <button id="export" title="Save the patch as a .syx file">Export .syx</button>
+    </div>
 
-<fieldset id="bank-import" hidden>
-  <legend>Imported bank</legend>
-  <p id="bank-title"></p>
-  <ul id="bank-notes"></ul>
-  <p>
-    <label>Store to <select id="bank-store-bank"></select></label>
-    <label>from slot <input id="bank-first" type="number" min="1" value="1" size="4"></label>
-    <button id="bank-all">Select all</button>
-    <button id="bank-none">Select none</button>
-    <button id="bank-store" class="danger">Store selected…</button>
-    <button id="bank-stop" disabled>Stop</button>
-    <span id="bank-status"></span>
-  </p>
-  <p><small>Selected sounds go to consecutive slots, starting at "from slot". Each store overwrites that slot.
-    "Open" loads one sound into the editor, to try it on its track before storing.</small></p>
-  <table id="bank-table"></table>
-</fieldset>
+    <div id="empty" class="empty">
+      <p>No patch yet. Read the track, start from Init, import a .syx, or pick a sound on the left.</p>
+    </div>
 
-<fieldset id="browse">
-  <legend>Browse sounds</legend>
-  <p>
-    <label>Bank <select id="browse-bank"></select></label>
-    <label>slots <input id="browse-from" type="number" min="1" value="1" size="4"></label>
-    <label>to <input id="browse-to" type="number" min="1" value="128" size="4"></label>
-    <button id="browse-list">List</button>
-    <button id="browse-stop" disabled>Stop</button>
-    <span id="browse-status"></span>
-  </p>
-  <p><label>Category <select id="browse-category"></select></label>
-    <label>Name contains <input id="browse-filter" size="20"></label></p>
-  <p><small>User banks and slots are storage places, not categories: one bank can hold sounds of any category.
-    A user sound's category is read from the sound itself.</small></p>
-  <table id="browse-table"></table>
-</fieldset>
-
-<fieldset id="checks">
-  <legend>Load/save checks</legend>
-  <p>Checks use the track chosen under "Load a patch". Checks 3 and 4 use this user slot
-    (pick a spare one: check 4 overwrites it):
-    <label><select id="check-bank"></select></label>
-    <label>slot <input id="check-slot" type="number" min="1" value="128" size="4"></label></p>
-  <p id="check-buttons"></p>
-  <p><button id="check-copy">Copy report</button> <button id="check-clear">Clear</button></p>
-  <pre id="check-report"></pre>
-</fieldset>
-
-<fieldset id="experiments">
-  <legend>Experiments</legend>
-  <p>Hardware tests for readings that come from other Yamaha synths (reface DX, MODX) or from earlier
-    SEQTRAK dumps. They are not in the SEQTRAK documents, so each one is marked unconfirmed until it passes.
-    Results go into the report above. Most tests only change a track's sound (not stored);
-    P1 and P5 store to the user slot chosen above, after asking.</p>
-  <table id="experiment-table"></table>
-</fieldset>
-
-<fieldset id="patch" hidden>
-  <legend>3. Patch</legend>
-  <p>
-    <label>Name <input id="name" size="20"></label>
-    <span id="describe"></span>
-  </p>
-  <p id="fields"></p>
-  <ul id="notes"></ul>
-  <p>
-    <label><input id="live" type="checkbox" checked> Live edit</label>
-    <button id="send">Send patch to track</button>
-    <button id="export">Export .syx</button>
-    <button id="share">Copy share link</button>
-  </p>
-  <p>
-    <label>Store to <select id="bank"></select></label>
-    <label>slot <input id="slot" type="number" min="1" value="1" size="4"></label>
-    <button id="store" class="danger">Store…</button>
-    <span id="store-category"></span>
-  </p>
-  <nav id="pages"></nav>
-  <div id="panel"></div>
-</fieldset>
-
-<details id="log-box">
-  <summary>MIDI log</summary>
-  <p><button id="log-clear">Clear</button></p>
-  <pre id="log"></pre>
-</details>
-
-<footer>
-  <p>Firefox 108+ or a Chromium browser, on https:// or http://localhost.
-    Source: <a href="https://github.com/LarsLinux93/patch-synth-browser">patch-synth-browser</a>.</p>
-</footer>
+    <div id="editor" hidden>
+      <div class="row">
+        <label>Name <input id="name" size="20"></label>
+        <span id="fields"></span>
+        <span id="describe" class="dim"></span>
+      </div>
+      <div class="row store">
+        <label>Store to <select id="bank"></select></label>
+        <label>slot <input id="slot" type="number" min="1" value="1"></label>
+        <button id="store" class="danger">Store…</button>
+        <span id="store-category" class="dim"></span>
+      </div>
+      <ul id="notes"></ul>
+      <nav id="pages"></nav>
+      <div id="panel"></div>
+    </div>
+  </section>
+</main>
 </body>
 </html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>patch-synth-browser · debug</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/debug.js"></script>
+</head>
+<body class="debug">
+<header class="bar">
+  <strong class="logo">patch-synth-browser · debug</strong>
+  <button id="midi-on">Connect MIDI</button>
+  <label>In <select id="midi-in"></select></label>
+  <label>Out <select id="midi-out"></select></label>
+  <label>Track <select id="target"></select></label>
+  <span id="status">Loading…</span>
+  <a class="right" href="index.html">editor</a>
+</header>
+
+<main class="debug-main">
+<p class="hint">Tools for hardware work: protocol settings, the load/save checks, experiments, bank import and the MIDI log.
+  Settings are saved in this browser and also apply to the editor.</p>
+
+<fieldset>
+  <legend>Protocol settings</legend>
+  <p id="settings"></p>
+  <p id="utilities"></p>
+</fieldset>
+
+<fieldset>
+  <legend>Patch for the checks</legend>
+  <p>
+    <button id="read">Read track</button>
+    <button id="init">Init</button>
+    <label class="file">Import .syx<input id="import" type="file" accept=".syx"></label>
+    <span id="patch-name" class="dim">No patch.</span>
+  </p>
+  <p class="hint">A bank file (such as a DX7 cartridge) opens under "Imported bank" below.</p>
+</fieldset>
+
+<fieldset id="checks">
+  <legend>Load/save checks</legend>
+  <p>Checks 3 and 4 use this user slot (pick a spare one: check 4 overwrites it):
+    <label><select id="check-bank"></select></label>
+    <label>slot <input id="check-slot" type="number" min="1" value="128"></label></p>
+  <p id="check-buttons"></p>
+  <p><button id="check-copy">Copy report</button> <button id="check-clear">Clear</button></p>
+  <pre id="check-report"></pre>
+</fieldset>
+
+<fieldset id="experiments">
+  <legend>Experiments</legend>
+  <p class="hint">Hardware tests for readings from other Yamaha synths or earlier dumps. Results go into the report above.</p>
+  <table id="experiment-table" class="grid"></table>
+</fieldset>
+
+<fieldset id="bank-import" hidden>
+  <legend>Imported bank</legend>
+  <p id="bank-title"></p>
+  <ul id="bank-notes"></ul>
+  <p>
+    <label>Store to <select id="bank-store-bank"></select></label>
+    <label>from slot <input id="bank-first" type="number" min="1" value="1"></label>
+    <button id="bank-all">Select all</button>
+    <button id="bank-none">Select none</button>
+    <button id="bank-store" class="danger">Store selected…</button>
+    <button id="bank-stop" disabled>Stop</button>
+    <span id="bank-status"></span>
+  </p>
+  <p class="hint">Selected sounds go to consecutive slots from "from slot"; each store overwrites that slot.
+    "Use" makes a sound the patch for the checks; "Send" plays it on its track.</p>
+  <table id="bank-table" class="grid"></table>
+</fieldset>
+
+<fieldset>
+  <legend>MIDI log</legend>
+  <p><button id="log-clear">Clear</button></p>
+  <pre id="log"></pre>
+</fieldset>
+</main>
+</body>
+</html>

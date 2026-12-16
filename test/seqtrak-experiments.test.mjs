@@ -43,19 +43,19 @@ test('every experiment names its hypothesis, source and expected result', () => 
   }
 });
 
-test('readings from other synths are shown, marked unconfirmed, and can be switched off', () => {
+test('value names from other synths (confirmed on hardware) are shown and can be switched off', () => {
   const p = driver.newPatch(9);
   p.set('dx_common', {}, 'peg_level_1', 76);
   const panel = driver.pages(p).flatMap((pg) => pg.sections).flatMap((s) => s.groups).flatMap((g) => g.controls);
   const peg = panel.find((c) => c.key.startsWith('dx_common|') && c.key.endsWith('|peg_level_1'));
-  assert.equal(peg.format(76), '+12 semitones (reface DX, unconfirmed)');
+  assert.equal(peg.format(76), '+12 semitones');
   const wave = panel.find((c) => c.key.startsWith('dx_common|') && c.key.endsWith('|lfo_wave'));
-  assert.deepEqual(wave.options.map((o) => o.label).slice(3), ['Saw Down (reface DX, unconfirmed)', 'Square (reface DX, unconfirmed)', 'S&H 8 (reface DX, unconfirmed)', 'S&H (reface DX, unconfirmed)']);
+  assert.deepEqual(wave.options.map((o) => o.label).slice(3), ['Saw Down', 'Square', 'S&H 8', 'S&H']);
   driver.settings.otherSynthHints.value = false;
   try {
     const plain = driver.pages(p).flatMap((pg) => pg.sections).flatMap((s) => s.groups).flatMap((g) => g.controls)
       .find((c) => c.key === peg.key);
-    assert.ok(!plain.format(76).includes('reface'));
+    assert.ok(!plain.format(76).includes('semitones'));
   } finally {
     driver.settings.otherSynthHints.value = true;
   }

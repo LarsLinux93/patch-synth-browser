@@ -86,3 +86,18 @@ test('FM sounds carry an LFO block (hardware finding), read from part 9', () => 
   assert.ok(patch.instance('sound_lfo'));
   assert.equal(patch.skipped.length, 0);
 });
+
+test('element and operator pages carry a column, and envelopes span 0..1', () => {
+  const awm = driver.pages(driver.newPatch(7)).filter((p) => p.column);
+  assert.equal(awm.length, 8);
+  assert.deepEqual(awm.map((p) => p.column.on), [true, false, false, false, false, false, false, false]);
+  const fm = driver.pages(driver.newPatch(9)).filter((p) => p.column);
+  assert.deepEqual(fm.map((p) => p.column.label), ['Op 1', 'Op 2', 'Op 3', 'Op 4']);
+  for (const id of ['element0', 'operator0']) {
+    const env = driver.envelope(driver.newPatch(id === 'element0' ? 7 : 9), id);
+    assert.ok(env.points.length >= 5);
+    assert.ok(env.points.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1));
+    assert.equal(env.points.at(-1)[0], 1);
+  }
+  assert.equal(driver.envelope(driver.newPatch(7), 'common'), null);
+});
