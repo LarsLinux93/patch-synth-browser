@@ -1,0 +1,9 @@
+{
+  "name": "patch-synth-browser",
+  "private": true,
+  "type": "module",
+  "description": "Plain browser patch editor for hardware synths over MIDI SysEx. No build step, no dependencies.",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
