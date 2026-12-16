@@ -254,6 +254,8 @@ const browse = { abort: null, items: [] };
 
 function browseBanks() {
   $('browse-bank').replaceChildren(...state.driver.browseBanks(target()).map((b) => el('option', { value: b.value }, b.label)));
+  const cats = state.driver.browseCategories ? state.driver.browseCategories(target()) : [];
+  $('browse-category').replaceChildren(el('option', { value: '' }, 'All categories'), ...cats.map((c, i) => el('option', { value: c.toLowerCase() }, `${i + 1} ${c}`)));
 }
 
 async function listBank() {
@@ -264,7 +266,7 @@ async function listBank() {
   browse.abort = { aborted: false };
   $('browse-stop').disabled = false;
   $('browse-list').disabled = true;
-  $('browse-table').replaceChildren(el('tr', {}, el('th', {}, 'No.'), el('th', {}, 'Name'), el('th', {}, ''), el('th', {}, '')));
+  $('browse-table').replaceChildren(el('tr', {}, el('th', {}, isUser ? 'Slot' : 'No.'), el('th', {}, 'Name'), el('th', {}, 'Category'), el('th', {}, 'Engine'), el('th', {}, ''), el('th', {}, '')));
   const from = Number($('browse-from').value) || 1;
   const to = Number($('browse-to').value) || 128;
   try {
@@ -294,9 +296,11 @@ function browseRow(bank, item) {
     title: 'Select this sound on the track (Bank Select + Program Change), then read the track into the editor.',
     onclick: () => playItem(bank, item),
   }, 'Load on track');
-  return el('tr', { 'data-name': (item.name || '').toLowerCase() },
+  return el('tr', { 'data-name': (item.name || '').toLowerCase(), 'data-category': (item.category || '').toLowerCase() },
     el('td', {}, String(item.slot)),
-    el('td', {}, item.empty ? '(empty)' : `${item.name}${item.category ? ` · ${item.category}` : ''}${item.engine ? ` · ${item.engine}` : ''}`),
+    el('td', {}, item.empty ? '(empty)' : item.name),
+    el('td', {}, item.empty ? '' : `${item.group && item.group !== 'Drum' && item.group !== 'Synth' ? `${item.group} / ` : ''}${item.category || ''}`),
+    el('td', {}, item.engine || ''),
     el('td', {}, open || ''), el('td', {}, play || ''));
 }
 
@@ -309,7 +313,10 @@ async function playItem(bank, item) {
 
 function filterBrowse() {
   const f = $('browse-filter').value.trim().toLowerCase();
-  for (const row of $('browse-table').querySelectorAll('tr[data-name]')) row.hidden = Boolean(f) && !row.dataset.name.includes(f);
+  const cat = $('browse-category').value;
+  for (const row of $('browse-table').querySelectorAll('tr[data-name]')) {
+    row.hidden = (Boolean(f) && !row.dataset.name.includes(f)) || (Boolean(cat) && row.dataset.category !== cat);
+  }
 }
 
 // ---------- checks ----------
@@ -350,6 +357,7 @@ async function runCheck(c) {
 
 // ---------- extra patch fields (optional driver member) ----------
 function renderFields() {
+  $('store-category').textContent = state.driver.storeHint ? state.driver.storeHint(state.patch) : '';
   const fields = state.driver.patchFields ? state.driver.patchFields(state.patch) : [];
   $('fields').replaceChildren(...fields.map((f) => {
     const input = el('select', {
@@ -496,6 +504,7 @@ async function start() {
   $('browse-list').onclick = listBank;
   $('browse-stop').onclick = () => { browse.abort.aborted = true; };
   $('browse-filter').oninput = filterBrowse;
+  $('browse-category').onchange = filterBrowse;
   $('check-copy').onclick = async () => {
     try { await navigator.clipboard.writeText($('check-report').textContent); status('Report copied.'); } catch { status('Select the report text and copy it by hand.', true); }
   };

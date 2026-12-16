@@ -141,3 +141,18 @@ test('P5 needs a drum kit in the editor', async () => {
   const r = await p5.run(dev.io(), ctx({ patch: kit, bank: 2, slot: 5 }));
   assert.equal(r.ok, true, r.lines.join('\n'));
 });
+
+test('the browser lists user sounds with the category from their name bytes', async () => {
+  const dev = new FakeSeqtrak();
+  const p = driver.newPatch(7);
+  driver.setName(p, 'My Pad');
+  driver.setCategory(p, 1, 5);
+  dev.load(driver.storeMessages(p, 2, 1));
+  const items = [];
+  await driver.listBank(dev.io(), 'user:2', { from: 1, to: 1, onItem: (i) => items.push(i) });
+  assert.equal(items[0].category, 'Pad');
+  assert.equal(items[0].group, 'Synth');
+  assert.equal(driver.browseCategories(9)[1], 'Synth Lead');
+  assert.equal(driver.browseCategories(0)[0], 'Kick');
+  assert.match(driver.storeHint(p), /Synth \/ Pad/);
+});

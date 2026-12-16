@@ -39,6 +39,8 @@ Optional, for the browser and the checks:
 | `checks` | `[{id, label, title, needsPatch?, run(io, ctx)}]`; `run` resolves with `{ok: true \| false \| null, lines}` (`null` = information only). `ctx = {target, bank, slot, patch, confirm(text)}`. |
 | `experiments` | Hardware tests for unconfirmed readings: `[{id, label, kind: 'auto' \| 'listen' \| 'info', track, hypothesis, source, expect, needsPatch?, stores?, run?(io, ctx), variants?: [{label, run(driver, io, ctx)}]}]`. `run` resolves like a check. A variant sends something to listen to and resolves with a line for the report; `listen` rows get "As expected" / "Not as expected" buttons. |
 | `patchFields(patch)` | Extra fields for the Patch panel: `[{label, title, options: [{value, label}], get(), set(value)}]`. The page asks again after each change, so one field can change the options of another. |
+| `storeHint(patch)` | A line shown next to the Store button, e.g. where the synth will file the patch. |
+| `browseCategories(target)` | Category names for the browser's Category filter; list entries carry `category`. |
 
 A patch is opaque to the page: only the driver reads or changes it.
 

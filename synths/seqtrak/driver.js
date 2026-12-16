@@ -197,6 +197,12 @@ class SeqtrakDriver {
     return g && name ? `${g.label} / ${name}` : `group ${group}, category ${category + 1}`;
   }
 
+  /** Shown next to the Store button. */
+  storeHint(patch) {
+    const { group, category } = this.category(patch);
+    return `Filed on the SEQTRAK as ${this.categoryLabel(group, category)} (set it with Group and Category above).`;
+  }
+
   /** Extra fields for the Patch panel (see DRIVERS.md). Changing one may change the others' options. */
   patchFields(patch) {
     const note = 'Sent with "Send" and "Store". The SEQTRAK files a stored sound by these bytes (seen on hardware; reserved in the Data List). Without them it was filed as a Kick.';
@@ -323,7 +329,7 @@ class SeqtrakDriver {
     const [kind, arg] = bankValue.split(':');
     if (kind === 'preset') {
       for (const s of this.spec.raw.sounds.sounds[arg]) {
-        onItem({ slot: s.no, name: s.name, category: s.category });
+        onItem({ slot: s.no, name: s.name, category: s.category, engine: arg === 'dx' ? 'fm' : 'awm2' });
       }
       return;
     }
@@ -345,7 +351,21 @@ class SeqtrakDriver {
     if (!blocks.length) return { slot, name: '', empty: true, bulks, notes: ['No blocks came back.'] };
     const patch = Patch.fromBulks(this.spec, bulks, 0);
     if (patch.formatVersion) this.lastFormatVersion = patch.formatVersion;
-    return { slot, name: patch.name.trim(), engine: patch.engine, empty: false, bulks, notes: this.receiveNotes(patch, bulks) };
+    const { group, category } = this.category(patch);
+    return {
+      slot, name: patch.name.trim(), engine: patch.engine, empty: false, bulks, notes: this.receiveNotes(patch, bulks),
+      category: this.categoryNames(group)[category] || `category ${category + 1}`,
+      group: (CATEGORY_GROUPS.find((g) => g.value === group) || {}).label,
+    };
+  }
+
+  /**
+   * The SEQTRAK's sound categories for a track (Data List p.2), for the browser's category filter.
+   * User sounds carry theirs in sound_name bytes 0x66-0x67 (seen on hardware).
+   */
+  browseCategories(target) {
+    const group = trackGroup(target);
+    return group === 'sampler' ? [] : this.spec.raw.sounds.categories[group].map((c) => c.name);
   }
 
   /** Open a listed user sound in the editor, for a target track (FM sounds go to the DX track). */
