@@ -7,7 +7,7 @@ import { loadAnyJson } from './spec-source.mjs';
 const driver = await createDriver({ loadJson: loadAnyJson });
 
 for (const [target, engine] of [[7, 'awm2'], [0, 'awm2'], [9, 'fm']]) {
-  test(`every parameter is on exactly one control (track ${target})`, () => {
+  test(`every parameter is on exactly one control, unused effect parameters left out (track ${target})`, () => {
     const patch = driver.newPatch(target);
     assert.equal(patch.engine, engine);
     const seen = new Map();
@@ -21,6 +21,12 @@ for (const [target, engine] of [[7, 'awm2'], [0, 'awm2'], [9, 'fm']]) {
       for (const p of driver.spec.block(b.blockId).params) {
         if (isStringParam(p)) continue;
         const { p: _part, ...vars } = b.vars; // the part is not part of a block's identity
+        if (p.values.kind === 'effect_param') {
+          // Only the parameters the block's current effect type uses are shown.
+          const typeId = driver.spec.block(b.blockId).params.find((x) => x.values.kind === 'effect_type').id;
+          const used = driver.spec.effectParamNames(patch.get(b.blockId, vars, typeId)) || [];
+          if (!used.some((x) => x.no === p.values.param_no)) continue;
+        }
         const key = `${b.blockId}|${JSON.stringify(vars)}|${p.id}`;
         assert.equal(seen.get(key), 1, key);
       }

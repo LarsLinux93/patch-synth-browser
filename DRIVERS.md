@@ -42,6 +42,8 @@ Optional, for the browser and the checks:
 | `storeHint(patch)` | A line shown next to the Store button, e.g. where the synth will file the patch. |
 | `browseCategories(target)` | Category names for the browser's Category filter; list entries carry `category`. |
 | `importBank(bytes)` | Called first on "Import .syx": a bank file in another format, converted to this synth's patches, as `{title, notes, items: [{index, name, category, info, patch}]}`; `null` if the file is not one. The page lists the items and can store a selection to consecutive slots. |
+| `findFreeSlot(io, {known(bank, slot), onRead(item, bank)})` | "Save as new": resolves with the first free user slot `{bank, slot}` or `null`. `known` returns what the page remembers (`'used'` slots are skipped). |
+| `fx` | Effect presets: `{slots: [{id, label}], presets, presetFormat, libraryFormat, read(patch, slot), apply(patch, slot, preset) -> messages, fits(slot, preset), check(preset) -> problems, same(a, b)}`. The page shows the FX strip, keeps the person's presets and track locks in the browser. |
 | `storeWithReceipt(io, patch, bank, slot)` | Store and wait for the synth's reply; resolves with `{ok: true \| false \| null, note}` (`null` = no reply). Used for batch stores; without it the page sends `storeMessages`. |
 
 A patch is opaque to the page: only the driver reads or changes it.

@@ -11,6 +11,7 @@ import { parameterChange, identityRequest, dumpRequest, splitSysex, parseMessage
 import { isStringParam } from './codec.js';
 import { experiments, SOUND_TYPES, nameTail, elementKey } from './experiments.js';
 import { parseCart, convertVoice } from './dx7.js';
+import { FX_SLOTS, FX_FORMAT, FX_LIBRARY_FORMAT, readFx, applyFx, fxFits, checkPreset, sameFx } from './fx.js';
 
 /** The spec version this driver was written against (seqtrak-editor, spec/ folder). */
 export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-editor/7e5b16f018295487b6067e657fd40c6d08f1cf03/spec/';
@@ -74,7 +75,13 @@ export async function createDriver({ specBase = SPEC_BASE, loadJson, layout } = 
   const spec = await loadSpec((path) => getJson(specBase + path));
   applyHardwareOverrides(spec);
   if (!layout) layout = await getJson(new URL('./layout.json', import.meta.url).href);
-  return new SeqtrakDriver(spec, layout);
+  const driver = new SeqtrakDriver(spec, layout);
+  try {
+    driver.fx.presets = (await getJson(new URL('./fx-presets.json', import.meta.url).href)).presets;
+  } catch {
+    driver.fx.presets = []; // the editor still works without the starter presets
+  }
+  return driver;
 }
 
 /**
@@ -124,10 +131,31 @@ class SeqtrakDriver {
         ],
         title: 'On hardware, a user slot holding a drum sound had no arpeggiator block, and one holding a synth sound had one (at part 0). So it is sent when the sound has it.',
       },
+      newSoundFirstBank: {
+        label: 'New sounds go to User', type: 'number', min: 1, max: 16, value: 2,
+        title: '"Save as new" stores into the first free slot from this user bank on (User 1 holds the factory FM sounds).',
+      },
+      newSoundLastBank: {
+        label: 'to User', type: 'number', min: 1, max: 16, value: 16,
+        title: 'Last user bank that "Save as new" may use.',
+      },
       otherSynthHints: {
         label: 'Value names from other Yamaha synths', type: 'checkbox', value: true,
         title: 'Value names and units from the reface DX and MODX documents, tested on the SEQTRAK (Experiments T1-T8).',
       },
+    };
+    // Effect presets (see fx.js and docs/fx-preset-format.md): independent of any sound.
+    const d = this;
+    this.fx = {
+      slots: FX_SLOTS.map(({ id, label }) => ({ id, label })),
+      presets: [],
+      presetFormat: FX_FORMAT,
+      libraryFormat: FX_LIBRARY_FORMAT,
+      read: (patch, slot) => readFx(spec, patch, slot),
+      apply: (patch, slot, preset) => applyFx(spec, patch, slot, preset, d.device),
+      fits: (slot, preset) => fxFits(spec, slot, preset),
+      check: (preset) => checkPreset(spec, preset),
+      same: sameFx,
     };
     this.store = {
       banks: Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `User ${i + 1}` })),
@@ -388,13 +416,43 @@ class SeqtrakDriver {
   }
 
   /**
+   * Find the first free user slot for a new sound, in banks newSoundFirstBank..newSoundLastBank.
+   * `known(bank, slot)` returns what the page remembers ('used', 'empty' or undefined); slots
+   * remembered as used are skipped, every other slot is read and checked. Empty-slot detection
+   * needs two different stored sounds to compare with, read first from `refs` (default: the
+   * first two slots of User 1, which hold factory sounds). Calls onRead(item, bank) for each read.
+   * Resolves with {bank, slot} or null.
+   */
+  async findFreeSlot(io, { known = () => undefined, onRead = () => {}, refs = [[1, 1], [1, 2]], signal = {}, idleMs = 400 } = {}) {
+    const ref = [];
+    for (const [b, sl] of refs) {
+      const item = await this.readUserSlot(io, b, sl, idleMs);
+      if (!item.empty && !ref.some((r) => r.signature === item.signature)) ref.push({ ...item, bank: b });
+    }
+    const first = Math.max(1, Number(this.settings.newSoundFirstBank.value) || 1);
+    const last = Math.min(this.store.banks.length, Number(this.settings.newSoundLastBank.value) || this.store.banks.length);
+    for (let bank = first; bank <= last; bank++) {
+      const seen = [];
+      for (let slot = 1; slot <= this.store.slots && !signal.aborted; slot++) {
+        if (known(bank, slot) === 'used') continue;
+        // Compare with sounds of this bank first, then with the reference slots (other bank).
+        const item = await this.checkedUserSlot(io, bank, slot, [...ref.map((r) => ({ ...r, slot: -1 })), ...seen], idleMs, ref);
+        onRead(item, bank);
+        if (item.empty) return { bank, slot };
+        if (!item.uncertain) seen.push(item);
+      }
+    }
+    return null;
+  }
+
+  /**
    * Read a user slot and decide whether it is empty. The SEQTRAK answers a dump request for
    * an empty slot with the blocks of the user slot it read last, under the requested slot's
    * header (hardware, 2026-12-16). So a reply that repeats the previous read is suspect: read
    * a different known sound, then the slot again. If it now repeats that sound, it is empty.
    * @param {object[]} known  earlier items of real sounds in this bank (for the re-check)
    */
-  async checkedUserSlot(io, bank, slot, known = [], idleMs = 400) {
+  async checkedUserSlot(io, bank, slot, known = [], idleMs = 400, refs = []) {
     const before = this.lastSlotRead;
     const item = await this.readUserSlot(io, bank, slot, idleMs);
     // Reading the same slot twice in a row gives the same blocks for a good reason.
@@ -405,12 +463,16 @@ class SeqtrakDriver {
       item.notes = [...item.notes, 'Same blocks as the previous read, and no different sound to re-check with: this slot may be empty.'];
       return item;
     }
-    await this.readUserSlot(io, bank, ref.slot, idleMs);
+    // A reference from another bank (findFreeSlot) carries slot -1 and its own bank.
+    const refBank = ref.slot === -1 ? ref.bank : bank;
+    const refSlot = ref.slot === -1 ? refs.find((r) => r.signature === ref.signature).slot : ref.slot;
+    const where = refBank === bank ? `slot ${refSlot}` : `User ${refBank} slot ${refSlot}`;
+    await this.readUserSlot(io, refBank, refSlot, idleMs);
     const again = await this.readUserSlot(io, bank, slot, idleMs);
     if (again.signature === ref.signature) {
-      return { slot, name: '', empty: true, echo: true, bulks: again.bulks, notes: [`Empty: the reply repeated the slot read before it (re-checked with slot ${ref.slot}).`] };
+      return { slot, name: '', empty: true, echo: true, bulks: again.bulks, notes: [`Empty: the reply repeated the slot read before it (re-checked with ${where}).`] };
     }
-    again.notes = [...again.notes, `Same sound as the slot before it, confirmed by a re-check with slot ${ref.slot}.`];
+    again.notes = [...again.notes, `Same sound as the slot before it, confirmed by a re-check with ${where}.`];
     return again;
   }
 
@@ -696,8 +758,12 @@ class SeqtrakDriver {
       info: `${hex(addr)} · ${block.size} bytes · Data List p.${block.pages.join(', ')}`,
       groups: groups.map((g) => ({
         title: g.title,
-        controls: g.params.map((id) => this.control(patch, s.block, vars, block.params.find((x) => x.id === id), fx)),
-      })),
+        controls: g.params
+          .map((id) => block.params.find((x) => x.id === id))
+          // Effect parameters the current effect type does not use are left out.
+          .filter((param) => !fx || param.values.kind !== 'effect_param' || fx.some((x) => x.no === param.values.param_no))
+          .map((param) => this.control(patch, s.block, vars, param, fx)),
+      })).filter((g) => g.controls.length),
     };
   }
 
@@ -738,9 +804,16 @@ class SeqtrakDriver {
       c.kind = 'select';
       c.options = [];
       for (let i = lo; i <= hi; i++) c.options.push({ value: i, label: this.formatValue(param, i, null, hint) });
+    } else if (fxEntry && fxEntry.raw_range && fxEntry.raw_range[1] - fxEntry.raw_range[0] <= 12 && fxEntry.values) {
+      // A short list (type, on/off, note values): a menu reads better than a slider.
+      const [lo, hi] = fxEntry.raw_range;
+      c.kind = 'select';
+      c.options = [];
+      for (let i = lo; i <= hi; i++) c.options.push({ value: i, label: this.formatValue(param, i, fxEntry, hint) });
     } else {
       c.kind = 'range';
-      [c.min, c.max] = param.range || [0, 127];
+      // An effect parameter's slider spans the range its effect type documents.
+      [c.min, c.max] = (fxEntry && fxEntry.raw_range) || param.range || [0, 127];
     }
     return c;
   }

@@ -1,0 +1,1099 @@
+{
+ "format": "seqtrak-fx-presets",
+ "version": 1,
+ "source": "tools/build-fx-presets.mjs",
+ "presets": [
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Dub Delay",
+   "category": "Delay",
+   "notes": "Dark, long echoes that keep repeating: high feedback through the \"Dub\" voicing. Ride Feedback for dub throws.",
+   "credit": {
+    "title": "Dub Mixing (Sound On Sound)",
+    "url": "https://www.soundonsound.com/techniques/dub-mixing"
+   },
+   "effect": {
+    "name": "ANALOG DELAY RETRO",
+    "msb": 2,
+    "lsb": 96
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Delay Time",
+     "raw": 98,
+     "display": "362.6ms"
+    },
+    {
+     "no": 2,
+     "name": "Feedback Level",
+     "raw": 92,
+     "display": "92"
+    },
+    {
+     "no": 3,
+     "name": "Delay Input Level",
+     "raw": 100,
+     "display": "100"
+    },
+    {
+     "no": 4,
+     "name": "Type",
+     "raw": 1,
+     "display": "Dub"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 76,
+     "display": "76"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Dotted Eighth Echo",
+   "category": "Delay",
+   "notes": "Tempo-synced dotted-eighth repeats with the lows and highs trimmed so they sit behind the dry sound.",
+   "credit": {
+    "title": "Six Practical Uses For Delay (Sound On Sound)",
+    "url": "https://www.soundonsound.com/techniques/six-practical-uses-delay"
+   },
+   "effect": {
+    "name": "TEMPO DELAY STEREO",
+    "msb": 2,
+    "lsb": 40
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Delay Time",
+     "raw": 10,
+     "display": "8th."
+    },
+    {
+     "no": 2,
+     "name": "Feedback Level",
+     "raw": 88,
+     "display": "+24"
+    },
+    {
+     "no": 3,
+     "name": "Feedback High Damp",
+     "raw": 6,
+     "display": "0.60"
+    },
+    {
+     "no": 4,
+     "name": "L/R Diffusion",
+     "raw": 69,
+     "display": "+5 ms"
+    },
+    {
+     "no": 5,
+     "name": "Lag",
+     "raw": 64,
+     "display": "0 ms"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 44,
+     "display": "44"
+    },
+    {
+     "no": 13,
+     "name": "EQ Low Frequency",
+     "raw": 19,
+     "display": "180"
+    },
+    {
+     "no": 14,
+     "name": "EQ Low Gain",
+     "raw": 58,
+     "display": "-6 dB"
+    },
+    {
+     "no": 15,
+     "name": "EQ High Frequency",
+     "raw": 48,
+     "display": "5.0k"
+    },
+    {
+     "no": 16,
+     "name": "EQ High Gain",
+     "raw": 61,
+     "display": "-3 dB"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Slapback",
+   "category": "Delay",
+   "notes": "One short repeat around 100 ms, the classic rockabilly / vocal slap.",
+   "credit": {
+    "title": "Six Practical Uses For Delay (Sound On Sound)",
+    "url": "https://www.soundonsound.com/techniques/six-practical-uses-delay"
+   },
+   "effect": {
+    "name": "ANALOG DELAY MODERN",
+    "msb": 2,
+    "lsb": 104
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Delay Time",
+     "raw": 30,
+     "display": "101.5ms"
+    },
+    {
+     "no": 2,
+     "name": "Feedback Level",
+     "raw": 8,
+     "display": "8"
+    },
+    {
+     "no": 3,
+     "name": "Delay Input Level",
+     "raw": 110,
+     "display": "110"
+    },
+    {
+     "no": 4,
+     "name": "Type",
+     "raw": 0,
+     "display": "Urban"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 50,
+     "display": "50"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Ping-Pong Quarters",
+   "category": "Delay",
+   "notes": "Quarter-note repeats that bounce left and right.",
+   "credit": {
+    "title": "The Ultimate Delay Guide (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/the-ultimate-delay-guide/"
+   },
+   "effect": {
+    "name": "TEMPO CROSS DELAY",
+    "msb": 2,
+    "lsb": 16
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Delay Time L>R",
+     "raw": 11,
+     "display": "4th"
+    },
+    {
+     "no": 2,
+     "name": "Delay Time R>L",
+     "raw": 11,
+     "display": "4th"
+    },
+    {
+     "no": 3,
+     "name": "Feedback Level",
+     "raw": 84,
+     "display": "+20"
+    },
+    {
+     "no": 4,
+     "name": "Input Select",
+     "raw": 2,
+     "display": "L&R"
+    },
+    {
+     "no": 5,
+     "name": "Feedback High Damp",
+     "raw": 5,
+     "display": "0.50"
+    },
+    {
+     "no": 6,
+     "name": "Lag",
+     "raw": 64,
+     "display": "0 ms"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 40,
+     "display": "40"
+    },
+    {
+     "no": 13,
+     "name": "EQ Low Frequency",
+     "raw": 19,
+     "display": "180"
+    },
+    {
+     "no": 14,
+     "name": "EQ Low Gain",
+     "raw": 58,
+     "display": "-6 dB"
+    },
+    {
+     "no": 15,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 16,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Lo-Fi Sampler",
+   "category": "Lo-Fi",
+   "notes": "Lower sample rate and a gentle low-pass, like an early sampler. Mix in to taste.",
+   "credit": {
+    "title": "The Secrets Of Dance Music Production: Lo-Fi Sound (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/the-secrets-of-dance-music-production-lo-fi-sound/"
+   },
+   "effect": {
+    "name": "LO-FI",
+    "msb": 11,
+    "lsb": 0
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Sampling Frequency Control",
+     "raw": 3,
+     "display": "11.0k"
+    },
+    {
+     "no": 2,
+     "name": "Word Length",
+     "raw": 90,
+     "display": "90"
+    },
+    {
+     "no": 3,
+     "name": "Output Level",
+     "raw": 6,
+     "display": "0 dB"
+    },
+    {
+     "no": 4,
+     "name": "Pre-LPF Cutoff Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 5,
+     "name": "Filter Type",
+     "raw": 4,
+     "display": "Clean"
+    },
+    {
+     "no": 6,
+     "name": "Pre-LPF Resonance",
+     "raw": 10,
+     "display": "1"
+    },
+    {
+     "no": 7,
+     "name": "Bit Assign",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 8,
+     "name": "Emphasis",
+     "raw": 0,
+     "display": "Off"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 96,
+     "display": "96"
+    },
+    {
+     "no": 15,
+     "name": "Input Mode",
+     "raw": 1,
+     "display": "Stereo"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Telephone",
+   "category": "Lo-Fi",
+   "notes": "Band-limited \"phone\" voice: the Telephone filter on its own.",
+   "credit": {
+    "title": "Cubase 13: Creating Lo-Fi Effects (Sound On Sound)",
+    "url": "https://www.soundonsound.com/techniques/cubase-13-creating-lo-fi-effects"
+   },
+   "effect": {
+    "name": "LO-FI",
+    "msb": 11,
+    "lsb": 0
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Sampling Frequency Control",
+     "raw": 0,
+     "display": "44.1k"
+    },
+    {
+     "no": 2,
+     "name": "Word Length",
+     "raw": 127,
+     "display": "127"
+    },
+    {
+     "no": 3,
+     "name": "Output Level",
+     "raw": 6,
+     "display": "0 dB"
+    },
+    {
+     "no": 4,
+     "name": "Pre-LPF Cutoff Frequency",
+     "raw": 60,
+     "display": "THRU(20.0k)"
+    },
+    {
+     "no": 5,
+     "name": "Filter Type",
+     "raw": 3,
+     "display": "Telephone"
+    },
+    {
+     "no": 6,
+     "name": "Pre-LPF Resonance",
+     "raw": 10,
+     "display": "1"
+    },
+    {
+     "no": 7,
+     "name": "Bit Assign",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 8,
+     "name": "Emphasis",
+     "raw": 0,
+     "display": "Off"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 127,
+     "display": "127"
+    },
+    {
+     "no": 15,
+     "name": "Input Mode",
+     "raw": 1,
+     "display": "Stereo"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "8-Bit Crush",
+   "category": "Lo-Fi",
+   "notes": "Fewer bits and a lower sample rate for gritty digital edges. Sample Rate is in % of the range; its direction is not documented.",
+   "credit": {
+    "title": "The Secrets Of Dance Music Production: Lo-Fi Sound (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/the-secrets-of-dance-music-production-lo-fi-sound/"
+   },
+   "effect": {
+    "name": "BIT CRUSHER",
+    "msb": 11,
+    "lsb": 48
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Sample Rate",
+     "raw": 4915,
+     "display": "4915"
+    },
+    {
+     "no": 2,
+     "name": "Bit",
+     "raw": 8,
+     "display": "8"
+    },
+    {
+     "no": 3,
+     "name": "Crush Type",
+     "raw": 0,
+     "display": "Soft"
+    },
+    {
+     "no": 4,
+     "name": "Input Level",
+     "raw": 79,
+     "display": "0.00dB"
+    },
+    {
+     "no": 5,
+     "name": "M/S",
+     "raw": 0,
+     "display": "Off"
+    },
+    {
+     "no": 6,
+     "name": "Side Sample Rate",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 7,
+     "name": "Side Bit",
+     "raw": 1,
+     "display": "1"
+    },
+    {
+     "no": 8,
+     "name": "Sample Rate Link",
+     "raw": 50,
+     "display": "0"
+    },
+    {
+     "no": 9,
+     "name": "Bit Link",
+     "raw": 50,
+     "display": "0"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 90,
+     "display": "90"
+    },
+    {
+     "no": 11,
+     "name": "Output Level",
+     "raw": 79,
+     "display": "0.00dB"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Vinyl Dust",
+   "category": "Lo-Fi",
+   "notes": "Crackle and a little noise under the sound, with the dry signal kept intact.",
+   "credit": {
+    "title": "Dirtying Up A Mix With Lo-Fi Texture And Vibe (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/dirtying-up-a-mix-with-lo-fi-texture-and-vibe/"
+   },
+   "effect": {
+    "name": "DIGITAL TURNTABLE",
+    "msb": 11,
+    "lsb": 32
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Click Density",
+     "raw": 2,
+     "display": "2"
+    },
+    {
+     "no": 2,
+     "name": "Click Level",
+     "raw": 48,
+     "display": "48"
+    },
+    {
+     "no": 3,
+     "name": "Noise Tone",
+     "raw": 3,
+     "display": "3"
+    },
+    {
+     "no": 4,
+     "name": "Noise Mod Speed",
+     "raw": 16,
+     "display": "0.67"
+    },
+    {
+     "no": 5,
+     "name": "Noise Mod Depth",
+     "raw": 40,
+     "display": "40"
+    },
+    {
+     "no": 6,
+     "name": "Dry Send to Noise",
+     "raw": 20,
+     "display": "20"
+    },
+    {
+     "no": 7,
+     "name": "Noise LPF Cutoff Frequency",
+     "raw": 49,
+     "display": "5.6k"
+    },
+    {
+     "no": 8,
+     "name": "Noise LPF Q",
+     "raw": 10,
+     "display": "1"
+    },
+    {
+     "no": 9,
+     "name": "Noise Level",
+     "raw": 28,
+     "display": "28"
+    },
+    {
+     "no": 11,
+     "name": "Dry Level",
+     "raw": 127,
+     "display": "127"
+    },
+    {
+     "no": 12,
+     "name": "Dry LPF Cutoff Frequency",
+     "raw": 58,
+     "display": "16.0k"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Tape Wobble",
+   "category": "Modulation",
+   "notes": "Slow, shallow pitch drift like worn tape (wow): a chorus at a low rate, mostly wet.",
+   "credit": {
+    "title": "Dirtying Up A Mix With Lo-Fi Texture And Vibe (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/dirtying-up-a-mix-with-lo-fi-texture-and-vibe/"
+   },
+   "effect": {
+    "name": "SPX CHORUS",
+    "msb": 3,
+    "lsb": 32
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "LFO Speed",
+     "raw": 10,
+     "display": "0.42"
+    },
+    {
+     "no": 2,
+     "name": "LFO Depth",
+     "raw": 36,
+     "display": "36"
+    },
+    {
+     "no": 3,
+     "name": "Feedback Level",
+     "raw": 64,
+     "display": "0"
+    },
+    {
+     "no": 4,
+     "name": "Delay Offset",
+     "raw": 40,
+     "display": "4.0"
+    },
+    {
+     "no": 6,
+     "name": "EQ Low Frequency",
+     "raw": 14,
+     "display": "100"
+    },
+    {
+     "no": 7,
+     "name": "EQ Low Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 8,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 9,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 100,
+     "display": "100"
+    },
+    {
+     "no": 11,
+     "name": "EQ Mid Frequency",
+     "raw": 34,
+     "display": "1.0k"
+    },
+    {
+     "no": 12,
+     "name": "EQ Mid Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 13,
+     "name": "EQ Mid Width",
+     "raw": 10,
+     "display": "1"
+    },
+    {
+     "no": 15,
+     "name": "Input Mode",
+     "raw": 1,
+     "display": "Stereo"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Wide Ensemble",
+   "category": "Modulation",
+   "notes": "Two slightly detuned, delayed copies left and right for width without a wobble.",
+   "credit": {
+    "title": "Modulation Effects (Sound On Sound)",
+    "url": "https://www.soundonsound.com/sound-advice/modulation-effects"
+   },
+   "effect": {
+    "name": "ENSEMBLE DETUNE",
+    "msb": 3,
+    "lsb": 64
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Detune",
+     "raw": 72,
+     "display": "+8 cent"
+    },
+    {
+     "no": 2,
+     "name": "Initial Delay Lch",
+     "raw": 60,
+     "display": "6.0"
+    },
+    {
+     "no": 3,
+     "name": "Initial Delay Rch",
+     "raw": 80,
+     "display": "8.0"
+    },
+    {
+     "no": 4,
+     "name": "Spread",
+     "raw": 63,
+     "display": "63"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 64,
+     "display": "64"
+    },
+    {
+     "no": 11,
+     "name": "EQ Low Frequency",
+     "raw": 14,
+     "display": "100"
+    },
+    {
+     "no": 12,
+     "name": "EQ Low Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 13,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 14,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Slow Phase",
+   "category": "Modulation",
+   "notes": "A phaser sweep over two bars, synced to the tempo.",
+   "credit": {
+    "title": "Modulation Effects (Sound On Sound)",
+    "url": "https://www.soundonsound.com/sound-advice/modulation-effects"
+   },
+   "effect": {
+    "name": "TEMPO PHASER",
+    "msb": 5,
+    "lsb": 32
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "LFO Speed",
+     "raw": 21,
+     "display": "4thx8"
+    },
+    {
+     "no": 2,
+     "name": "LFO Depth",
+     "raw": 96,
+     "display": "96"
+    },
+    {
+     "no": 3,
+     "name": "Phase Shift Offset",
+     "raw": 40,
+     "display": "40"
+    },
+    {
+     "no": 4,
+     "name": "Feedback Level",
+     "raw": 84,
+     "display": "+20"
+    },
+    {
+     "no": 5,
+     "name": "LFO Phase Reset",
+     "raw": 2,
+     "display": "SEQ Start Reset"
+    },
+    {
+     "no": 6,
+     "name": "EQ Low Frequency",
+     "raw": 14,
+     "display": "100"
+    },
+    {
+     "no": 7,
+     "name": "EQ Low Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 8,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 9,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 64,
+     "display": "64"
+    },
+    {
+     "no": 11,
+     "name": "Stage",
+     "raw": 8,
+     "display": "8"
+    },
+    {
+     "no": 12,
+     "name": "Diffusion",
+     "raw": 1,
+     "display": "Stereo"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Trance Gate",
+   "category": "Rhythm",
+   "notes": "Chops the sound into sixteenth notes, synced to the tempo. Best on long pads.",
+   "credit": {
+    "title": "The Ultimate Delay Guide (Attack Magazine)",
+    "url": "https://www.attackmagazine.com/technique/tutorials/the-ultimate-delay-guide/"
+   },
+   "effect": {
+    "name": "SLICE",
+    "msb": 12,
+    "lsb": 80
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Divide Type",
+     "raw": 5,
+     "display": "16th"
+    },
+    {
+     "no": 2,
+     "name": "Gate Time",
+     "raw": 60,
+     "display": "60 %"
+    },
+    {
+     "no": 3,
+     "name": "Pan AEG Type",
+     "raw": 0,
+     "display": "A"
+    },
+    {
+     "no": 4,
+     "name": "Pan AEG Min Level",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 5,
+     "name": "Pan Depth",
+     "raw": 64,
+     "display": "0"
+    },
+    {
+     "no": 6,
+     "name": "Divide Min Level",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 7,
+     "name": "Pan Type",
+     "raw": 0,
+     "display": "A"
+    },
+    {
+     "no": 8,
+     "name": "Drive",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 9,
+     "name": "AEG Phase",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 127,
+     "display": "127"
+    },
+    {
+     "no": 11,
+     "name": "Phase Reset",
+     "raw": 2,
+     "display": "SEQ Start Reset"
+    },
+    {
+     "no": 13,
+     "name": "EQ Low Frequency",
+     "raw": 14,
+     "display": "100"
+    },
+    {
+     "no": 14,
+     "name": "EQ Low Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 15,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 16,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Resonant Low-Pass",
+   "category": "Filter",
+   "notes": "A 24 dB low-pass with resonance, half closed. Sweep Cutoff from the Effects tab.",
+   "credit": {
+    "title": "Modulation Effects (Sound On Sound)",
+    "url": "https://www.soundonsound.com/sound-advice/modulation-effects"
+   },
+   "effect": {
+    "name": "CONTROL FILTER",
+    "msb": 12,
+    "lsb": 40
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "Filter Type",
+     "raw": 2,
+     "display": "LPF(24dB)"
+    },
+    {
+     "no": 2,
+     "name": "Cutoff Frequency Control",
+     "raw": 60,
+     "display": "60"
+    },
+    {
+     "no": 3,
+     "name": "Resonance",
+     "raw": 90,
+     "display": "90"
+    },
+    {
+     "no": 4,
+     "name": "Filter Output Level",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 10,
+     "name": "Dry/Wet Balance",
+     "raw": 127,
+     "display": "127"
+    }
+   ]
+  },
+  {
+   "format": "seqtrak-fx-preset",
+   "version": 1,
+   "name": "Auto Pan",
+   "category": "Modulation",
+   "notes": "Moves the sound gently between left and right, about once per second.",
+   "credit": {
+    "title": "Modulation Effects (Sound On Sound)",
+    "url": "https://www.soundonsound.com/sound-advice/modulation-effects"
+   },
+   "effect": {
+    "name": "AUTO PAN",
+    "msb": 6,
+    "lsb": 0
+   },
+   "params": [
+    {
+     "no": 1,
+     "name": "LFO Speed",
+     "raw": 24,
+     "display": "1.01"
+    },
+    {
+     "no": 2,
+     "name": "L/R Depth",
+     "raw": 90,
+     "display": "90"
+    },
+    {
+     "no": 3,
+     "name": "F/R Depth",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 4,
+     "name": "Pan Direction",
+     "raw": 0,
+     "display": "L<>R"
+    },
+    {
+     "no": 5,
+     "name": "LFO Wave",
+     "raw": 0,
+     "display": "0"
+    },
+    {
+     "no": 6,
+     "name": "EQ Low Frequency",
+     "raw": 14,
+     "display": "100"
+    },
+    {
+     "no": 7,
+     "name": "EQ Low Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 8,
+     "name": "EQ High Frequency",
+     "raw": 52,
+     "display": "8.0k"
+    },
+    {
+     "no": 9,
+     "name": "EQ High Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 11,
+     "name": "EQ Mid Frequency",
+     "raw": 34,
+     "display": "1.0k"
+    },
+    {
+     "no": 12,
+     "name": "EQ Mid Gain",
+     "raw": 64,
+     "display": "0 dB"
+    },
+    {
+     "no": 13,
+     "name": "EQ Mid Width",
+     "raw": 10,
+     "display": "1"
+    },
+    {
+     "no": 15,
+     "name": "Input Mode",
+     "raw": 1,
+     "display": "Stereo"
+    }
+   ]
+  }
+ ]
+}

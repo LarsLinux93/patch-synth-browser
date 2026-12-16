@@ -32,8 +32,17 @@ Then:
 3. **Edit.** Every change is sent to the track at once. Elements (AWM2) or operators (FM) are shown side by
    side, each with an on/off switch, a drawing of its amplitude envelope, and copy / paste. Group titles fold.
    **Send** sends the whole patch again.
-4. **Keep it.** Set Group and Category, then **Store…** writes the patch to a user slot (the page asks first,
-   because storing overwrites the slot). **Export .syx** saves a file.
+4. **Keep it.** Set Group and Category (the SEQTRAK files the sound by them), then:
+   - **Save as new** stores the patch in the first free user slot, from the bank set on the debug page
+     (default User 2-16; User 1 holds the factory FM sounds). The page remembers which slots it has seen used
+     or empty, so it reads only the slots it does not know yet, and tells you where the sound went.
+   - **Save to User b / s** overwrites the user slot the sound was loaded from (after asking).
+   - **Export .syx** saves a file.
+5. **Effects.** The FX strip picks a preset for Insertion A and B, saves the current effect as a preset of
+   your own, and **lock**s the track's effects: while locked, every sound you load on that track keeps
+   them, like an effect plugin in a DAW. Your presets stay in the browser; **export** / **import** move
+   them as a JSON file ([format](docs/fx-preset-format.md)). The starter presets follow ideas from Sound On
+   Sound and Attack Magazine articles, credited in each preset's tooltip.
 
 Each control's tooltip shows the parameter's id, address offset, range and default. Dimmed controls are
 parameters the synth's documentation marks as unused on this track type.
@@ -72,6 +81,8 @@ SEQTRAK_SPEC_DIR=../seqtrak-editor/spec node --test test/*.test.mjs
 | `debug.html`, `src/debug.js` | The debug page: settings, checks, experiments, bank import, MIDI log. |
 | `src/common.js` | What both pages share: DOM helpers, MIDI ports, driver loading, saved settings. |
 | `style.css` | Both pages. |
+| `synths/seqtrak/fx.js`, `fx-presets.json` | Effect presets: read, apply, check; the starter presets (built by `tools/build-fx-presets.mjs`). |
+| `docs/fx-preset-format.md` | The effect preset JSON format, for any editor. |
 | `src/midi.js` | Web MIDI: open with SysEx, ports, send, collect replies. |
 | `src/synths.js` | The list of synths. |
 | `synths/seqtrak/` | The SEQTRAK driver: `driver.js`, `layout.json` (front-panel grouping), and the SysEx codec and patch model. |

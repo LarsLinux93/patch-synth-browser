@@ -108,3 +108,11 @@ table.grid td, table.grid th { border: 1px solid var(--line); padding: .15em .5e
   #sounds { border-right: 0; border-bottom: 1px solid var(--line); }
   #sound-list { max-height: 15em; }
 }
+
+/* effect strip */
+.fx { display: flex; flex-wrap: wrap; gap: .4em 1em; align-items: center; border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: .35em .6em; margin: 0 0 .6em; background: var(--panel); }
+.fx:empty { display: none; }
+.fx-title { font-weight: bold; color: var(--accent); letter-spacing: .1em; }
+.fx-slot select { max-width: 22em; }
+.fx-slot button, .fx-lib button, .fx-lib .file { font-size: .85em; }
+.fx-lib { margin-left: auto; }
