@@ -356,6 +356,7 @@ function renderFields() {
       onchange: () => {
         f.set(input.value);
         $('describe').textContent = state.driver.describe(state.patch);
+        renderFields(); // a field may change the options of another
       },
     }, ...f.options.map((o) => el('option', { value: o.value }, o.label)));
     input.value = f.get();

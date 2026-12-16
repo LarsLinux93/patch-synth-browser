@@ -16,23 +16,27 @@ function device() {
   return dev;
 }
 
-test('new sounds carry the sound type of their track (byte 0x65)', () => {
-  assert.equal(driver.soundType(driver.newPatch(0)), 1);
-  assert.equal(driver.soundType(driver.newPatch(7)), 2);
-  assert.equal(driver.soundType(driver.newPatch(9)), 4);
+test('new sounds are filed under their track group, first category (bytes 0x66-0x67)', () => {
+  assert.deepEqual(nameTail(driver.newPatch(0)), [0, 1, 0, 0, 0, 0]);
+  assert.deepEqual(nameTail(driver.newPatch(7)), [0, 2, 1, 0, 0, 0]);
+  assert.deepEqual(nameTail(driver.newPatch(9)), [0, 4, 2, 0, 0, 0]);
   const p = driver.newPatch(7);
-  const [field] = driver.patchFields(p);
-  field.set('3');
-  assert.equal(field.get(), 3);
-  assert.equal(nameTail(p)[1], 3);
-  // The type travels in the name block of a store.
+  const [group, category] = driver.patchFields(p);
+  assert.equal(category.options[5].label, '6 Pad');
+  category.set('5');
+  assert.equal(driver.categoryLabel(1, 5), 'Synth / Pad');
+  assert.match(driver.describe(p), /filed as Synth \/ Pad/);
+  // The bytes travel in the name block of a store.
   const name = driver.storeMessages(p, 16, 1).find((m) => m[8] === 0x31 && m[9] === 0x00);
-  assert.equal(name[11 + 0x65], 3);
+  assert.deepEqual(name.slice(11 + 0x64, 11 + 0x6a), [0, 2, 1, 5, 0, 0]);
+  group.set('2');
+  assert.deepEqual(nameTail(p).slice(1, 4), [4, 2, 0]);
+  assert.equal(driver.patchFields(p)[1].options[1].label, '2 Synth Lead');
 });
 
 test('every experiment names its hypothesis, source and expected result', () => {
   const ids = driver.experiments.map((x) => x.id);
-  assert.deepEqual(ids, ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'P1', 'P2', 'P4', 'P5']);
+  assert.deepEqual(ids, ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'P6', 'P7', 'P2', 'P5']);
   for (const x of driver.experiments) {
     for (const k of ['label', 'hypothesis', 'source', 'expect', 'kind']) assert.ok(x[k], `${x.id}.${k}`);
     assert.ok(x.run || x.variants || x.kind === 'listen', x.id);
@@ -111,18 +115,20 @@ test('listening variants send prepared sounds to the right track', async () => {
   assert.equal((await driver.readPatch(dev.io(), 7)).patch.get('awm_element_osc', { e: 0 }, 'pitch_key_follow_sensitivity'), 80);
 });
 
-test('P1 stores two typed sounds and P2 lists their tail bytes', async () => {
+test('P6 stores a Synth / Pad sound and P2 lists it', async () => {
   const dev = device();
   const x = Object.fromEntries(driver.experiments.map((e) => [e.id, e]));
-  const p1 = await x.P1.run(dev.io(), ctx({ bank: 1, slot: 3 }));
-  assert.match(p1.lines[0], /Slot 3: stored "P1 TYPE2" with type 2; read back "P1 TYPE2", bytes 0x64-0x69 = 00 02 00 00 00 00/);
-  assert.match(p1.lines[1], /Slot 4: .* = 00 01 00 00 00 00/);
+  const p6 = await x.P6.run(dev.io(), ctx({ bank: 1, slot: 3 }));
+  assert.equal(p6.ok, true, p6.lines.join('\n'));
   const sel = [];
-  await x.P1.variants[1].run(driver, { send: (m) => sel.push(m) }, ctx({ bank: 1, slot: 3 }));
-  assert.deepEqual(sel, [[0xb7, 0, 63], [0xb7, 0x20, 32], [0xc7, 3]]);
+  await x.P6.variants[0].run(driver, { send: (m) => sel.push(m) }, ctx({ bank: 1, slot: 3 }));
+  assert.deepEqual(sel, [[0xb7, 0, 63], [0xb7, 0x20, 32], [0xc7, 2]]);
   const p2 = await x.P2.run(dev.io(), ctx({ bank: 1 }));
-  assert.equal(p2.lines[3], '3: "P1 TYPE2" (awm2), type 2, 00 02 00 00 00 00');
+  assert.equal(p2.lines[3], '3: "P6 SYNTH PAD" (awm2), type 2, filed as Synth / Pad, 00 02 01 05 00 00');
   assert.equal(p2.lines[1], '1: empty');
+  const p7 = await x.P7.run(dev.io(), ctx({ bank: 1, slot: 3 }));
+  assert.match(p7.lines[0], /slot 3: "P6 SYNTH PAD"/);
+  assert.match(p7.lines[1], /slot 50: no blocks/);
 });
 
 test('P5 needs a drum kit in the editor', async () => {

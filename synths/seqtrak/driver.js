@@ -17,8 +17,14 @@ export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-
 // Algorithm paths, read from the chart on Data List p.161 ("a>b" = a modulates b).
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Default sound type (sound_name byte 0x65) of a new sound, by track group. */
-const TYPE_FOR_GROUP = { drum: 1, synth: 2, dx: 4 };
+/**
+ * sound_name bytes after the name, seen on hardware (2026-12-16; reserved in the Data List):
+ * 0x66 = group (0 drum, 1 synth, 2 DX), 0x67 = Sound List category - 1. The SEQTRAK files a
+ * stored sound by these two and rewrites 0x65 (type: 1 drum, 2 synth, 3 drum kit, 4 DX) itself.
+ */
+export const CATEGORY_GROUPS = [{ value: 0, key: 'drum', label: 'Drum' }, { value: 1, key: 'synth', label: 'Synth' }, { value: 2, key: 'dx', label: 'DX' }];
+const GROUP_FOR_TRACK = { drum: 0, synth: 1, dx: 2 };
+const TYPE_FOR_GROUP = [1, 2, 4];
 
 // Readings taken from other Yamaha synths' official documents. Shown next to the
 // SEQTRAK value with their source; none is confirmed on a SEQTRAK yet (see the
@@ -140,16 +146,18 @@ class SeqtrakDriver {
 
   newPatch(target) {
     const p = Patch.init(this.spec, engineForPart(target), target);
-    // Without a type, a sound stored to user memory was filed as a Kick (hardware, 12-16).
-    this.setSoundType(p, TYPE_FOR_GROUP[trackGroup(target)] || 0);
+    // Without group/category bytes, a stored sound is filed as drum/Kick (hardware, 12-16).
+    // New sounds get their track's group and its first category (Kick or Bass).
+    this.setCategory(p, GROUP_FOR_TRACK[trackGroup(target)] ?? 0, 0);
     return p;
   }
 
   describe(patch) {
     const tail = nameTail(patch);
     const type = this.soundType(patch);
-    return `${patch.engine === 'fm' ? 'FM (4-op)' : 'AWM2'} sound, track ${TRACK_NAMES[patch.part]}, type ${SOUND_TYPES[type] ?? type}` +
-      (tail ? ` · name tail bytes ${hex(tail)}` : '');
+    const { group, category } = this.category(patch);
+    return `${patch.engine === 'fm' ? 'FM (4-op)' : 'AWM2'} sound, track ${TRACK_NAMES[patch.part]}, type ${SOUND_TYPES[type] ?? type}, ` +
+      `filed as ${this.categoryLabel(group, category)}` + (tail ? ` · name tail bytes ${hex(tail)}` : '');
   }
 
   /** sound_name byte 0x65: documented as reserved; the SEQTRAK uses it as the sound type. */
@@ -163,15 +171,51 @@ class SeqtrakDriver {
     if (b) b.data[0x65] = type & 0x7f;
   }
 
-  /** Extra fields for the Patch panel (see DRIVERS.md). */
+  /** {group, category}: sound_name bytes 0x66 and 0x67 (category counted from 0). */
+  category(patch) {
+    const b = patch.blocks.get('sound_name');
+    return b ? { group: b.data[0x66], category: b.data[0x67] } : { group: 0, category: 0 };
+  }
+
+  setCategory(patch, group, category) {
+    const b = patch.blocks.get('sound_name');
+    if (!b) return;
+    b.data[0x66] = group & 0x7f;
+    b.data[0x67] = category & 0x7f;
+    // The SEQTRAK rewrites the type from the group; keep ours consistent with it.
+    if (TYPE_FOR_GROUP[group] && b.data[0x65] !== 3) b.data[0x65] = TYPE_FOR_GROUP[group];
+  }
+
+  categoryNames(group) {
+    const g = CATEGORY_GROUPS.find((x) => x.value === group);
+    return g ? this.spec.raw.sounds.categories[g.key].map((c) => c.name) : [];
+  }
+
+  categoryLabel(group, category) {
+    const g = CATEGORY_GROUPS.find((x) => x.value === group);
+    const name = this.categoryNames(group)[category];
+    return g && name ? `${g.label} / ${name}` : `group ${group}, category ${category + 1}`;
+  }
+
+  /** Extra fields for the Patch panel (see DRIVERS.md). Changing one may change the others' options. */
   patchFields(patch) {
-    return [{
-      label: 'Sound type',
-      title: 'sound_name byte 0x65, reserved in the Data List. Seen on hardware: 1 drum, 2 synth, 3 drum kit, 4 DX. Sent with "Send" and "Store"; a stored sound without a type was filed as a Kick.',
-      options: Object.entries(SOUND_TYPES).map(([value, label]) => ({ value: Number(value), label: `${value}: ${label}` })),
-      get: () => this.soundType(patch),
-      set: (v) => this.setSoundType(patch, Number(v)),
-    }];
+    const note = 'Sent with "Send" and "Store". The SEQTRAK files a stored sound by these bytes (seen on hardware; reserved in the Data List). Without them it was filed as a Kick.';
+    return [
+      {
+        label: 'Group',
+        title: `sound_name byte 0x66: 0 drum, 1 synth, 2 DX. ${note}`,
+        options: CATEGORY_GROUPS.map((g) => ({ value: g.value, label: g.label })),
+        get: () => this.category(patch).group,
+        set: (v) => this.setCategory(patch, Number(v), 0),
+      },
+      {
+        label: 'Category',
+        title: `sound_name byte 0x67: Sound List category - 1. ${note}`,
+        options: this.categoryNames(this.category(patch).group).map((name, i) => ({ value: i, label: `${i + 1} ${name}` })),
+        get: () => this.category(patch).category,
+        set: (v) => this.setCategory(patch, this.category(patch).group, Number(v)),
+      },
+    ];
   }
 
   /** Hardware tests for readings from other Yamaha synths and for patch management. */
