@@ -9,7 +9,7 @@ A plain patch editor for hardware synths, in the browser, over MIDI System Exclu
   The first one is the Yamaha SEQTRAK (AWM2 and FM sounds), driven by the SysEx spec in
   [seqtrak-editor](https://github.com/LarsLinux93/seqtrak-editor).
 
-The front-panel idea (grouped sliders, a setup panel, patch share links) comes from
+The front-panel idea (grouped sliders, operators side by side) comes from
 [Synthmata](https://github.com/synthmata/synthmata.github.io). No Synthmata code is used.
 
 ## Use it
@@ -23,17 +23,26 @@ python3 -m http.server 8000
 
 Then:
 
-1. **Connect.** Plug in the synth, click **Enable MIDI** and allow MIDI access.
+1. **Connect.** Plug in the synth, click **Connect MIDI** and allow MIDI access.
    Firefox asks you to install a small "site permission" add-on that it makes itself; accept it.
-   Pick the synth's input and output.
-2. **Load a patch.** Pick a track, then either **Read from synth** (the sound the track plays now) or
-   **New init patch** (all documented defaults). You can also import a `.syx` file or open a share link.
-3. **Edit.** With **Live edit** on, every change is sent at once. **Send patch to track** sends the whole patch.
-4. **Keep it.** **Export .syx** saves a file, **Copy share link** puts the whole patch in a URL, and
-   **Store…** writes it to a user slot on the synth. Storing overwrites that slot, so the page asks first.
+   Pick the synth's input and output, then the track to edit.
+2. **Pick a sound.** Click a sound in the list on the left: it is selected on the track and read into the
+   editor. Or press **Read track** (the sound the track plays now), **Init** (all documented defaults), or
+   **Import .syx**.
+3. **Edit.** Every change is sent to the track at once. Elements (AWM2) or operators (FM) are shown side by
+   side, each with an on/off switch, a drawing of its amplitude envelope, and copy / paste. Group titles fold.
+   **Send** sends the whole patch again.
+4. **Keep it.** Set Group and Category, then **Store…** writes the patch to a user slot (the page asks first,
+   because storing overwrites the slot). **Export .syx** saves a file.
 
-Each control's tooltip shows the parameter's id, address offset, range and default. Struck-through names
-are parameters the synth's documentation marks as unused on this track type.
+Each control's tooltip shows the parameter's id, address offset, range and default. Dimmed controls are
+parameters the synth's documentation marks as unused on this track type.
+
+## Debug page
+
+`debug.html` (link in the top bar) holds the tools for hardware work, away from editing: protocol settings
+(saved in the browser, they also apply to the editor), Identity request and SysEx transmit, the load/save
+checks, the experiments, bank import (DX7 cartridges) and the MIDI log.
 
 ### Loading the spec from elsewhere
 
@@ -59,33 +68,34 @@ SEQTRAK_SPEC_DIR=../seqtrak-editor/spec node --test test/*.test.mjs
 
 | Path | What it is |
 |---|---|
-| `index.html`, `style.css` | The page. |
-| `src/app.js` | Page logic. Knows nothing about any particular synth. |
+| `index.html`, `src/app.js` | The editor page. Knows nothing about any particular synth. |
+| `debug.html`, `src/debug.js` | The debug page: settings, checks, experiments, bank import, MIDI log. |
+| `src/common.js` | What both pages share: DOM helpers, MIDI ports, driver loading, saved settings. |
+| `style.css` | Both pages. |
 | `src/midi.js` | Web MIDI: open with SysEx, ports, send, collect replies. |
 | `src/synths.js` | The list of synths. |
 | `synths/seqtrak/` | The SEQTRAK driver: `driver.js`, `layout.json` (front-panel grouping), and the SysEx codec and patch model. |
 | `DRIVERS.md` | How to add a synth. |
 
-## Browse sounds
+## Sounds list
 
-Pick a track first, then a bank:
+The list on the left follows the track:
 
 - **Preset sounds** come from the Sound List in the spec (drum, synth or DX, to match the track).
-  **Load on track** selects the sound with Bank Select and Program Change on the track's MIDI channel, then reads
-  the track into the editor. The mapping from Sound List number to bank and program is not stated in the Data List
-  (it is marked as inferred in the spec), so check that the right sound arrives.
-- **User 1-16** are read from the SEQTRAK slot by slot, with one dump request each. Narrow the slot range to
-  go faster. The SEQTRAK answers a request for an empty slot with a copy of the user slot it read just before
-  (seen on hardware, test P7). So when a slot repeats the slot read before it, the browser reads another sound
-  and that slot again: if it now repeats the other sound, it is listed as empty. A slot that cannot be re-checked
-  is marked "(may be empty)". **Open** shows the sound read from the slot without
-  sending anything. **Load on track** selects it on the track, as for presets.
+  Clicking one selects it with Bank Select and Program Change on the track's MIDI channel, then reads the
+  track into the editor. The mapping from Sound List number to bank and program is not stated in the Data
+  List (it is marked as inferred in the spec), so check that the right sound arrives.
+- **User 1-16** are read from the SEQTRAK slot by slot with **List**, one dump request each. Narrow the slot
+  range to go faster. The SEQTRAK answers a request for an empty slot with a copy of the user slot it read
+  just before (seen on hardware, test P7). So when a slot repeats the slot read before it, the list reads
+  another sound and that slot again: if it now repeats the other sound, it is listed as empty. A slot that
+  cannot be re-checked is marked with "?".
 
 ## Import a DX7 cartridge
 
-"Import .syx" also takes a DX7 32-voice cartridge (`F0 43 0n 09 20 00`, 4104 bytes). Each voice is converted
-for the SEQTRAK DX track and listed under "Imported bank", with its original name. "Open" loads one voice into
-the editor; "Store selected…" stores the ticked voices to consecutive slots of a user bank, after one
+On the debug page, "Import .syx" also takes a DX7 32-voice cartridge (`F0 43 0n 09 20 00`, 4104 bytes). Each
+voice is converted for the SEQTRAK DX track and listed under "Imported bank", with its original name. "Send"
+plays one voice on the DX track; "Store selected…" stores the ticked voices to consecutive slots of a user bank, after one
 confirmation, and waits for the SEQTRAK's receipt after each one.
 
 The SEQTRAK DX engine has 4 operators and 12 algorithms, the DX7 6 and 32, so this is an approximation.
@@ -101,7 +111,7 @@ voices; the standard 128-byte cartridge layout is used and is unconfirmed.
 
 ## Load/save checks
 
-One-click tests for the load and save routines. Run them in order and use **Copy report** to send the result.
+On the debug page: one-click tests for the load and save routines. Run them in order and use **Copy report** to send the result.
 
 | Check | What it does | Expected |
 |---|---|---|
@@ -144,7 +154,7 @@ More findings from the hardware tests:
 
 ## Experiments
 
-Hardware tests for readings that the SEQTRAK documents leave open and that come from other official Yamaha
+On the debug page: hardware tests for readings that the SEQTRAK documents leave open and that come from other official Yamaha
 documents (reface DX Data List and Reference Manual, MODX+ Data List, Synthesizer Parameter Manual) or from earlier
 SEQTRAK dumps. Each row names its hypothesis and source. Results go into the same report as the checks.
 

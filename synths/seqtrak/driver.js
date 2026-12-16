@@ -30,19 +30,19 @@ const TYPE_FOR_GROUP = [1, 2, 4];
 // Readings taken from other Yamaha synths' official documents. Shown next to the
 // SEQTRAK value with their source; none is confirmed on a SEQTRAK yet (see the
 // experiments). Keyed by "blockId.paramId".
-const REFACE = 'reface DX, unconfirmed';
-const MODX = 'MODX, unconfirmed';
+const REFACE = 'reface DX';
+const MODX = 'MODX';
 const DX_LFO_WAVES = ['Sine', 'Triangle', 'Saw Up', 'Saw Down', 'Square', 'S&H 8', 'S&H'];
 const XA_EXTRA = { 5: 'A.SW Off', 6: 'A.SW1 On', 7: 'A.SW2 On' };
-const pegLevel = (v) => `${v - 64 > 0 ? '+' : ''}${v - 64} semitones (${REFACE})`;
+const pegLevel = (v) => `${v - 64 > 0 ? '+' : ''}${v - 64} semitones`;
 export const OTHER_SYNTH_HINTS = {
-  'dx_common.lfo_wave': { format: (v) => (v >= 3 && DX_LFO_WAVES[v] ? `${DX_LFO_WAVES[v]} (${REFACE})` : null) },
+  'dx_common.lfo_wave': { format: (v) => (v >= 3 && DX_LFO_WAVES[v] ? DX_LFO_WAVES[v] : null) },
   'dx_common.peg_level_1': { format: pegLevel },
   'dx_common.peg_level_2': { format: pegLevel },
   'dx_common.peg_level_3': { format: pegLevel },
   'dx_common.peg_level_4': { format: pegLevel },
-  'awm_element_osc.xa_control': { format: (v) => (XA_EXTRA[v] ? `${XA_EXTRA[v]} (${MODX})` : null) },
-  'awm_element_osc.pitch_key_follow_sensitivity': { format: (v) => `${(((v - 64) * 100) / 32).toFixed(0)} % (${MODX})` },
+  'awm_element_osc.xa_control': { format: (v) => (XA_EXTRA[v] || null) },
+  'awm_element_osc.pitch_key_follow_sensitivity': { format: (v) => `${(((v - 64) * 100) / 32).toFixed(0)} %` },
   'dx_operator.freq_coarse': { title: `Ratio mode spans 0.50-31.99, Fixed mode 1 Hz-9,772 Hz (${REFACE}). The step formula is not documented.` },
   'dx_operator.freq_fine': { title: `Ratio mode spans 0.50-31.99, Fixed mode 1 Hz-9,772 Hz (${REFACE}).` },
   'dx_operator.level_feedback_level': { title: `The reface DX shows level and type together: -127 (square) .. 0 (sine) .. +127 (saw) (${REFACE}).` },
@@ -125,8 +125,8 @@ class SeqtrakDriver {
         title: 'On hardware, a user slot holding a drum sound had no arpeggiator block, and one holding a synth sound had one (at part 0). So it is sent when the sound has it.',
       },
       otherSynthHints: {
-        label: 'Show readings from other Yamaha synths', type: 'checkbox', value: true,
-        title: 'Value names and units taken from the reface DX and MODX documents, marked "unconfirmed". The Experiments panel tests them on the SEQTRAK.',
+        label: 'Value names from other Yamaha synths', type: 'checkbox', value: true,
+        title: 'Value names and units from the reface DX and MODX documents, tested on the SEQTRAK (Experiments T1-T8).',
       },
     };
     this.store = {
@@ -639,10 +639,47 @@ class SeqtrakDriver {
           if (key) title += ` · ${key}`;
         }
         if (page.id === 'operator' && !patch.get('dx_operator', vars, 'on_off')) title += ' (off)';
-        out.push({ id: `${page.id}${page.repeat ? i : ''}`, title, sections });
+        // Repeated pages (elements, operators) can be shown side by side as columns.
+        const column = page.repeat ? { group: page.id, index: i, label: `${page.id === 'element' ? 'El' : 'Op'} ${i + 1}`, on: page.id === 'element' ? Boolean(patch.get('awm_element_osc', vars, 'element_assign')) : Boolean(patch.get('dx_operator', vars, 'on_off')) } : null;
+        out.push({ id: `${page.id}${page.repeat ? i : ''}`, title, sections, column });
       }
     }
     return out;
+  }
+
+  /**
+   * The amplitude envelope of an element or operator page, for a small drawing:
+   * points [[x, y], ...] with x (time) and y (level) in 0..1, and the index of the
+   * sustain point. Times and rates are drawn on a plain scale (the real curves are
+   * not documented).
+   */
+  envelope(patch, pageId) {
+    const m = /^(element|operator)(\d+)$/.exec(pageId);
+    if (!m) return null;
+    const i = Number(m[2]);
+    const seg = (t) => 0.05 + (t / 127) * 0.95;
+    if (m[1] === 'operator') {
+      const g = (k) => patch.get('dx_operator', { o: i }, k);
+      const r = [1, 2, 3, 4].map((n) => g(`eg_rate_${n}`));
+      const l = [1, 2, 3, 4].map((n) => g(`eg_level_${n}`) / 127);
+      const speed = (rate) => seg(127 - rate);
+      const pts = [[0, l[3]]];
+      let x = 0;
+      for (let n = 0; n < 3; n++) { x += speed(r[n]); pts.push([x, l[n]]); }
+      x += 0.6; pts.push([x, l[2]]);
+      x += speed(r[3]); pts.push([x, l[3]]);
+      return { points: pts.map(([px, py]) => [px / x, py]), sustain: 3 };
+    }
+    if (!patch.instance('awm_element_osc', { e: i })) return null;
+    const g = (k) => patch.get('awm_element_osc', { e: i }, k);
+    const pts = [[0, g('aeg_init_level') / 127]];
+    let x = 0;
+    x += seg(g('aeg_attack_time')); pts.push([x, g('aeg_attack_level') / 127]);
+    x += seg(g('aeg_decay_1_time')); pts.push([x, g('aeg_decay_1_level') / 127]);
+    x += seg(g('aeg_decay_2_time')); pts.push([x, g('aeg_decay_2_level') / 127]);
+    x += 0.6; pts.push([x, g('aeg_decay_2_level') / 127]);
+    x += seg(g('aeg_release_time')); pts.push([x, 0]);
+    return { points: pts.map(([px, py]) => [px / x, py]), sustain: 4 };
   }
 
   section(patch, s, vars) {

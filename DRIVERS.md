@@ -11,7 +11,7 @@ defaults and value names from a JSON spec, and its front-panel grouping from `la
 
 | Member | What the page does with it |
 |---|---|
-| `id`, `name` | Shown in the synth picker; `id` goes in share links (`?synth=`). |
+| `id`, `name` | Shown in the synth picker; `id` selects it in the URL (`?synth=`). |
 | `portHint` | RegExp used to pre-select the synth's MIDI ports by name. |
 | `targets`, `defaultTarget` | Choices for "Track" (`[{value, label}]`): where a patch is read from and sent to. |
 | `settings` | `{key: {label, type: 'number'\|'select'\|'checkbox', value, min?, max?, options?, title?}}`. The page edits `value` in place. |
@@ -52,7 +52,9 @@ SysEx messages that arrived until `isLast(bytes)` was true or the synth went qui
 ## Pages, sections, groups, controls
 
 ```
-pages(patch) -> [{ id, title, sections: [{ title, info, groups: [{ title, controls: [control] }] }] }]
+pages(patch) -> [{ id, title, column?, sections: [{ title, info, groups: [{ title, controls: [control] }] }] }]
+
+column = { group, index, label, on }   // repeated pages (elements, operators): shown side by side
 
 control = {
   key,              // unique and stable, e.g. "dx_operator|{\"o\":0}|eg_rate_1"
@@ -67,5 +69,9 @@ control = {
 }
 ```
 
-`messages` are sent at once when live edit is on. `relayout: true` makes the page rebuild the panel,
+Pages with the same `column.group` are merged into one tab and shown side by side, one column per page;
+their sections and groups must line up. `envelope(patch, pageId)` (optional) returns
+`{points: [[x, y], ...], sustain}` (0..1) for a small envelope drawing in the column head.
+
+`messages` are sent at once when MIDI is connected. `relayout: true` makes the page rebuild the panel,
 for example after an effect type change renames the effect's parameters.
