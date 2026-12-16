@@ -10,6 +10,7 @@ import { Patch, engineForPart } from './patch.js';
 import { parameterChange, identityRequest, dumpRequest, splitSysex, parseMessage, hex } from './sysex.js';
 import { isStringParam } from './codec.js';
 import { experiments, SOUND_TYPES, nameTail, elementKey } from './experiments.js';
+import { parseCart, convertVoice } from './dx7.js';
 
 /** The spec version this driver was written against (seqtrak-editor, spec/ folder). */
 export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-editor/7e5b16f018295487b6067e657fd40c6d08f1cf03/spec/';
@@ -282,6 +283,50 @@ class SeqtrakDriver {
     const msgs = patch.toBulks({ kind: 'user', bank, program: slot - 1 }, this.sendOptions());
     if (this.settings.userArpeggiator.value === 'omit') return msgs.filter((m) => !(m[8] === 0x31 && m[9] === 0x50));
     return msgs;
+  }
+
+  /**
+   * Store and wait for the SEQTRAK's reply: after a bulk set it sends a bulk at 01 20 00
+   * whose first data byte is 00 when all went well (seen on hardware, not documented).
+   * Resolves with {ok: true | false | null, note}; null = no reply came.
+   */
+  async storeWithReceipt(io, patch, bank, slot, { idleMs = 1500 } = {}) {
+    const isReceipt = (b) => b[0] === 0xf0 && b[2] >> 4 === 0 && b[8] === 0x01 && b[9] === 0x20 && b[10] === 0x00;
+    const reply = io.collect(isReceipt, { idleMs, maxMs: idleMs * 4 });
+    await io.sendAll(this.storeMessages(patch, bank, slot));
+    const got = (await reply).find(isReceipt);
+    if (!got) return { ok: null, note: 'no receipt came back' };
+    const status = got[11];
+    return status === 0 ? { ok: true, note: 'receipt OK' } : { ok: false, note: `receipt status ${hex([status])}` };
+  }
+
+  /**
+   * A bank file that is not a SEQTRAK sound, converted to SEQTRAK sounds, or null.
+   * Today: a DX7 32-voice cartridge, converted for the DX track (target 9).
+   * Returns {title, notes, items: [{name, info, category, patch}]}.
+   */
+  importBank(bytes) {
+    let cart;
+    try { cart = parseCart(bytes); } catch { return null; }
+    const names = this.spec.raw.sounds.categories.dx || [];
+    const items = cart.voices.map((v, i) => {
+      const { patch, choice, category } = convertVoice(this, v, 9);
+      const dropped = choice.dropped.map((o) => `OP${o}`).join(', ');
+      return {
+        index: i + 1,
+        name: this.getName(patch),
+        category: names[category]?.name || String(category + 1),
+        info: `DX7 algorithm ${v.alg} -> SEQTRAK ${choice.alg}; SEQTRAK OP1-4 = DX7 OP${choice.map.join('/')}; dropped ${dropped}`,
+        patch,
+      };
+    });
+    const notes = [
+      'DX7 32-voice cartridge, converted for the DX track (6 operators -> 4, 32 algorithms -> 12): an approximation.',
+      'The per-operator break point is lost (the SEQTRAK uses C3); detune and feedback amounts are rough.',
+      'Categories are guessed from the voice names; change them after opening a voice if you like.',
+    ];
+    if (!cart.checksumOk) notes.unshift('Warning: the cartridge checksum is wrong; the file may be damaged.');
+    return { title: 'DX7 cartridge', notes, items };
   }
 
   storedNote(patch, bank, slot) {

@@ -1,4 +1,4 @@
-import { parseMessage, checksum } from '../synths/seqtrak/sysex.js';
+import { parseMessage, checksum, bulkDump } from '../synths/seqtrak/sysex.js';
 
 // A pretend SEQTRAK for tests: keeps bulk sets per header address and replays
 // them on a dump request. Like the real SEQTRAK, it ignores a bulk set if any
@@ -66,7 +66,13 @@ export class FakeSeqtrak {
       if (addrHigh === 0x11) this.pending = [bytes];
       else if (this.pending) this.pending.push(bytes);
       if (addrHigh === 0x12 && this.pending) {
-        if (this.pending.every((m) => parseMessage(m).checksumOk.modelAddressData)) this.load(this.pending);
+        const ok = this.pending.every((m) => parseMessage(m).checksumOk.modelAddressData);
+        if (ok) this.load(this.pending);
+        // Like the real SEQTRAK: a receipt bulk at 01 20 00 that echoes the footer; 00 = OK.
+        if (this.receipts) {
+          const f = this.pending[this.pending.length - 1];
+          setTimeout(() => this.emit(bulkDump([0x01, 0x20, 0x00], [ok ? 0 : 1, 0x12, f[9], f[10], 0, 0])), 1);
+        }
         this.pending = null;
       }
     }

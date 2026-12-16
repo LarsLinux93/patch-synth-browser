@@ -20,8 +20,8 @@ button.danger { border: 2px solid; font-weight: bold; }
 .control.changed span:first-child::after { content: " *"; }
 #log { max-height: 20em; overflow: auto; font-size: .8em; }
 @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } a { color: #9cf; } }
-#browse-table { border-collapse: collapse; }
-#browse-table td, #browse-table th { border: 1px solid; padding: .1em .5em; text-align: left; }
+#browse-table, #bank-table { border-collapse: collapse; }
+#browse-table td, #browse-table th, #bank-table td, #bank-table th { border: 1px solid; padding: .1em .5em; text-align: left; }
 #browse { max-height: 40em; overflow: auto; }
 #check-report { white-space: pre-wrap; max-height: 30em; overflow: auto; border: 1px solid; padding: .5em; }
 #check-report:empty { display: none; }
