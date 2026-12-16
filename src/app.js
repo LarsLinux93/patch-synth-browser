@@ -248,6 +248,100 @@ function renderControl(c) {
   return row;
 }
 
+// ---------- browser ----------
+const browse = { abort: null, items: [] };
+
+function browseBanks() {
+  $('browse-bank').replaceChildren(...state.driver.browseBanks(target()).map((b) => el('option', { value: b.value }, b.label)));
+}
+
+async function listBank() {
+  const bank = $('browse-bank').value;
+  const isUser = bank.startsWith('user:');
+  if (isUser && !midiReady()) return;
+  browse.items = [];
+  browse.abort = { aborted: false };
+  $('browse-stop').disabled = false;
+  $('browse-list').disabled = true;
+  $('browse-table').replaceChildren(el('tr', {}, el('th', {}, 'No.'), el('th', {}, 'Name'), el('th', {}, ''), el('th', {}, '')));
+  const from = Number($('browse-from').value) || 1;
+  const to = Number($('browse-to').value) || 128;
+  try {
+    await state.driver.listBank(io, bank, {
+      from, to, signal: browse.abort,
+      onItem: (item) => {
+        browse.items.push(item);
+        $('browse-status').textContent = isUser ? `slot ${item.slot} of ${to}` : `${browse.items.length} sounds`;
+        $('browse-table').append(browseRow(bank, item));
+      },
+    });
+  } finally {
+    $('browse-stop').disabled = true;
+    $('browse-list').disabled = false;
+    $('browse-status').textContent = `${browse.items.length} listed${browse.abort.aborted ? ' (stopped)' : ''}.`;
+    filterBrowse();
+  }
+}
+
+function browseRow(bank, item) {
+  const open = item.bulks && !item.empty
+    ? el('button', { title: 'Open the sound read from this slot in the editor. Nothing is sent.', onclick: () => {
+      loadPatch(state.driver.patchFromItem(item, target()), [`Opened ${$('browse-bank').selectedOptions[0].textContent} slot ${item.slot}.`, ...item.notes]);
+    } }, 'Open')
+    : null;
+  const play = item.empty ? null : el('button', {
+    title: 'Select this sound on the track (Bank Select + Program Change), then read the track into the editor.',
+    onclick: () => playItem(bank, item),
+  }, 'Load on track');
+  return el('tr', { 'data-name': (item.name || '').toLowerCase() },
+    el('td', {}, String(item.slot)),
+    el('td', {}, item.empty ? '(empty)' : `${item.name}${item.category ? ` · ${item.category}` : ''}${item.engine ? ` · ${item.engine}` : ''}`),
+    el('td', {}, open || ''), el('td', {}, play || ''));
+}
+
+async function playItem(bank, item) {
+  if (!midiReady()) return;
+  for (const m of state.driver.selectMessages(target(), bank, item)) state.midi.send(m);
+  await new Promise((r) => setTimeout(r, 500));
+  await readFromSynth();
+}
+
+function filterBrowse() {
+  const f = $('browse-filter').value.trim().toLowerCase();
+  for (const row of $('browse-table').querySelectorAll('tr[data-name]')) row.hidden = Boolean(f) && !row.dataset.name.includes(f);
+}
+
+// ---------- checks ----------
+function renderChecks() {
+  $('check-bank').replaceChildren(...state.driver.store.banks.map((b) => el('option', { value: b.value }, b.label)));
+  $('check-bank').value = state.driver.store.banks.at(-1).value;
+  $('check-buttons').replaceChildren(...state.driver.checks.map((c) =>
+    el('button', { title: c.title, onclick: () => runCheck(c) }, c.label)));
+}
+
+async function runCheck(c) {
+  if (!midiReady()) return;
+  if (c.needsPatch && !state.patch) { status('Load or create a patch first (it is what check 4 stores).', true); return; }
+  const report = $('check-report');
+  report.append(`== ${c.label} · ${new Date().toLocaleString()}\n`);
+  status(`Running ${c.label}…`);
+  try {
+    const { ok, lines } = await c.run(io, {
+      target: target(),
+      bank: Number($('check-bank').value),
+      slot: Math.min(state.driver.store.slots, Math.max(1, Number($('check-slot').value) || 1)),
+      patch: state.patch,
+      confirm: (text) => confirm(text),
+    });
+    const verdict = ok === null ? 'INFO' : ok ? 'PASS' : 'FAIL';
+    report.append(`${verdict}\n${lines.join('\n')}\n\n`);
+    status(`${c.label}: ${verdict.toLowerCase()}, see the report.`, ok === false);
+  } catch (e) {
+    report.append(`ERROR ${e.message}\n\n`);
+    status(`${c.label}: ${e.message}`, true);
+  }
+}
+
 // ---------- start ----------
 function renderSettings() {
   const d = state.driver;
@@ -285,6 +379,8 @@ async function start() {
     return;
   }
   renderSettings();
+  browseBanks();
+  renderChecks();
   $('midi-on').onclick = enableMidi;
   $('midi-in').onchange = usePorts;
   $('midi-out').onchange = usePorts;
@@ -300,6 +396,14 @@ async function start() {
   $('export').onclick = exportSyx;
   $('share').onclick = copyShareLink;
   $('log-clear').onclick = () => $('log').replaceChildren();
+  $('target').addEventListener('change', browseBanks);
+  $('browse-list').onclick = listBank;
+  $('browse-stop').onclick = () => { browse.abort.aborted = true; };
+  $('browse-filter').oninput = filterBrowse;
+  $('check-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('check-report').textContent); status('Report copied.'); } catch { status('Select the report text and copy it by hand.', true); }
+  };
+  $('check-clear').onclick = () => $('check-report').replaceChildren();
   status(Midi.supported() ? 'Ready. Enable MIDI to connect.' : 'This browser has no Web MIDI. Use Firefox 108+ or a Chromium browser.', !Midi.supported());
   if (params.get('p')) loadSyx(fromBase64Url(params.get('p')), 'the link');
 }

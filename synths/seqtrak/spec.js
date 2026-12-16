@@ -12,6 +12,8 @@ const SPEC_FILES = {
   effectTypes: 'tables/effect_types.json',
   effectParams: 'tables/effect_params.json',
   dataAssign: 'tables/effect_data_assign_tables.json',
+  midi: 'midi.json',
+  sounds: 'tables/sounds.json',
 };
 
 /**
@@ -101,7 +103,8 @@ export class Spec {
       let ok = true;
       for (const [name, val] of Object.entries(vars)) {
         const allowed = b.index[name] && b.index[name].values;
-        if (allowed && !allowed.includes(val)) ok = false;
+        // Part 0 is also how every block is addressed inside a user-memory set (DL p.120).
+        if (allowed && !allowed.includes(val) && !(name === 'p' && val === 0)) ok = false;
       }
       if (vs.length === 0 && mid !== b.address.mid.const) ok = false;
       if (ok) return { block: b, vars };
