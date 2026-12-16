@@ -108,5 +108,34 @@ Findings from the first hardware test (2026-12-16) are built in:
 Checks 1 and 4 change something before sending (volume, or a "CHK hh:mm:ss" name), so a PASS proves the SEQTRAK
 accepted the data.
 
-For FM sounds it is not documented how the DX blocks are addressed in user memory (spec GAPS #34). Check 4 with
-an FM patch on the DX track shows what comes back.
+FM blocks in user memory keep their fixed addresses (spec GAPS #34, resolved on hardware).
+
+More findings from the hardware tests:
+
+- **Sound type.** Byte `0x65` of the name block is reserved in the Data List, but the SEQTRAK uses it:
+  1 drum, 2 synth, 3 drum kit, 4 DX. A track's edit buffer sets it from the track; a user store keeps what is sent.
+  An init sound stored with 0 was filed as a Kick and played as a one-shot. New sounds now get the type of their
+  track, and the Patch panel has a **Sound type** field.
+- **Drum sounds and drum kits** are ordinary AWM2 sounds. A DrumKit (track type 2 of a drum track) puts one element
+  on each Synth key, C3 to F#3; the element pages show the key.
+- **Receipt.** After every bulk set the SEQTRAK sends a short bulk at `01 20 00` that repeats the footer address.
+
+## Experiments
+
+Hardware tests for readings that the SEQTRAK documents leave open and that come from other official Yamaha
+documents (reface DX Data List and Reference Manual, MODX+ Data List, Synthesizer Parameter Manual) or from earlier
+SEQTRAK dumps. Each row names its hypothesis and source. Results go into the same report as the checks.
+
+| Kind | What happens |
+|---|---|
+| auto (T1, T6, T8, P5) | The editor sends values, reads them back and prints PASS or FAIL. Original values are put back. |
+| listen (T2-T5, T7, P1, P4) | Each button sends a prepared sound to the track. Play it, then press **As expected** or **Not as expected**. |
+| info (T9, P2) | The editor reads user slots and prints raw bytes for comparison. |
+
+Most experiments only change a track's sound. **P1** stores two init sounds to the chosen slot and the next one,
+and **P5** stores the drum kit in the editor; both ask first.
+
+Where a value has a reading from another synth (DX LFO wave names, pitch EG in semitones, XA Control 5-7, pitch key
+follow in percent), the editor shows it marked "(reface DX, unconfirmed)" or "(MODX, unconfirmed)". The setting
+**Show readings from other Yamaha synths** turns this off. The spec in seqtrak-editor changes only after a test
+passes.

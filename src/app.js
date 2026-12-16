@@ -95,6 +95,7 @@ function loadPatch(patch, notes) {
   $('patch').hidden = false;
   $('name').value = state.driver.getName(patch);
   $('describe').textContent = state.driver.describe(patch);
+  renderFields();
   showNotes(notes);
   render();
 }
@@ -347,6 +348,94 @@ async function runCheck(c) {
   }
 }
 
+// ---------- extra patch fields (optional driver member) ----------
+function renderFields() {
+  const fields = state.driver.patchFields ? state.driver.patchFields(state.patch) : [];
+  $('fields').replaceChildren(...fields.map((f) => {
+    const input = el('select', {
+      onchange: () => {
+        f.set(input.value);
+        $('describe').textContent = state.driver.describe(state.patch);
+      },
+    }, ...f.options.map((o) => el('option', { value: o.value }, o.label)));
+    input.value = f.get();
+    return el('label', { title: f.title }, `${f.label} `, input);
+  }));
+}
+
+// ---------- experiments (optional driver member) ----------
+function checkContext() {
+  return {
+    target: target(),
+    bank: Number($('check-bank').value),
+    slot: Math.min(state.driver.store.slots, Math.max(1, Number($('check-slot').value) || 1)),
+    patch: state.patch,
+    confirm: (text) => confirm(text),
+  };
+}
+
+function reportLine(text) {
+  $('check-report').append(`${text}\n`);
+}
+
+function renderExperiments() {
+  const list = state.driver.experiments || [];
+  $('experiments').hidden = !list.length;
+  $('experiment-table').replaceChildren(
+    el('tr', {}, el('th', {}, 'Test'), el('th', {}, 'Hypothesis and source'), el('th', {}, 'What to do / expect'), el('th', {}, 'Run')),
+    ...list.map((x) => {
+      const buttons = [];
+      if (x.run) buttons.push(el('button', { onclick: () => runExperiment(x) }, x.stores ? 'Store both…' : x.kind === 'info' ? 'Read' : 'Run'));
+      for (const v of x.variants || []) {
+        buttons.push(el('button', {
+          onclick: async () => {
+            if (!midiReady()) return;
+            try {
+              const what = await v.run(state.driver, io, checkContext());
+              reportLine(`${x.id}: ${what}`);
+              status(`${x.id}: ${what}. Listen now.`);
+            } catch (e) { status(`${x.id}: ${e.message}`, true); }
+          },
+        }, v.label));
+      }
+      if (x.kind === 'listen') {
+        for (const [label, verdict] of [['As expected', 'PASS'], ['Not as expected', 'FAIL']]) {
+          buttons.push(el('button', {
+            onclick: () => {
+              const note = prompt(`${x.id} ${verdict}: anything to add? (optional)`) || '';
+              reportLine(`== ${x.label} · ${new Date().toLocaleString()}\n${verdict} (heard)\nHypothesis: ${x.hypothesis}\nSource: ${x.source}${note ? `\nNote: ${note}` : ''}\n`);
+              status(`${x.id} marked ${verdict}.`);
+            },
+          }, label));
+        }
+      }
+      return el('tr', {},
+        el('td', {}, el('strong', {}, x.label), el('br'), el('small', {}, `${x.kind} · ${x.track}`)),
+        el('td', {}, x.hypothesis, el('br'), el('small', {}, x.source)),
+        el('td', {}, x.expect),
+        el('td', {}, ...buttons.flatMap((b) => [b, ' '])));
+    }));
+}
+
+async function runExperiment(x) {
+  if (!midiReady()) return;
+  if (x.needsPatch && !state.patch) {
+    status(`${x.id} needs a patch in the editor first.`, true);
+    reportLine(`== ${x.label} · ${new Date().toLocaleString()}\nNOT RUN\nNo patch in the editor.\n`);
+    return;
+  }
+  status(`Running ${x.id}…`);
+  try {
+    const { ok, lines } = await x.run(io, checkContext());
+    const verdict = ok === null ? 'INFO' : ok ? 'PASS' : 'FAIL';
+    reportLine(`== ${x.label} · ${new Date().toLocaleString()}\n${verdict}\nHypothesis: ${x.hypothesis}\nSource: ${x.source}\n${lines.join('\n')}\n`);
+    status(`${x.id}: ${verdict.toLowerCase()}, see the report.`, ok === false);
+  } catch (e) {
+    reportLine(`== ${x.label}\nERROR ${e.message}\n`);
+    status(`${x.id}: ${e.message}`, true);
+  }
+}
+
 // ---------- start ----------
 function renderSettings() {
   const d = state.driver;
@@ -356,7 +445,7 @@ function renderSettings() {
       input = el('select', { onchange: () => { s.value = input.value; } }, ...s.options.map((o) => el('option', { value: o.value }, o.label)));
       input.value = s.value;
     } else if (s.type === 'checkbox') {
-      input = el('input', { type: 'checkbox', checked: s.value, onchange: () => { s.value = input.checked; } });
+      input = el('input', { type: 'checkbox', checked: s.value, onchange: () => { s.value = input.checked; if (state.patch) render(); } });
     } else {
       input = el('input', { type: 'number', min: s.min, max: s.max, value: s.value, size: 4, onchange: () => { s.value = Number(input.value); } });
     }
@@ -386,6 +475,7 @@ async function start() {
   renderSettings();
   browseBanks();
   renderChecks();
+  renderExperiments();
   $('midi-on').onclick = enableMidi;
   $('midi-in').onchange = usePorts;
   $('midi-out').onchange = usePorts;

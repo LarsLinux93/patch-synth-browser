@@ -1,4 +1,4 @@
-import { parseMessage } from '../synths/seqtrak/sysex.js';
+import { parseMessage, checksum } from '../synths/seqtrak/sysex.js';
 
 // A pretend SEQTRAK for tests: keeps bulk sets per header address and replays
 // them on a dump request. Like the real SEQTRAK, it ignores a bulk set if any
@@ -31,6 +31,20 @@ export class FakeSeqtrak {
     if (kind === 2 && bytes[6] === 0x11) {
       const set = this.sets.get(this.key(bytes[7], bytes[8]));
       if (set) setTimeout(() => set.forEach((m) => this.emit(m)), 1);
+      return;
+    }
+    if (kind === 1 && bytes[5] === 0x0c) {
+      // Parameter Change: patch the byte(s) into the edit-buffer copy that holds this block.
+      const [ah, am, al] = bytes.slice(6, 9);
+      const data = bytes.slice(9, -1);
+      const clamp = this.clamp && this.clamp(ah, am, al, data);
+      for (const [k, set] of this.sets) {
+        if (!k.startsWith('2 ')) continue;
+        const m = set.find((x) => x[8] === ah && x[9] === am);
+        if (!m) continue;
+        (clamp || data).forEach((d, i) => { m[11 + al + i] = d; });
+        m[m.length - 2] = checksum(m.slice(7, -2));
+      }
       return;
     }
     if (kind === 0) {
