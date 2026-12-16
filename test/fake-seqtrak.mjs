@@ -1,0 +1,71 @@
+// A pretend SEQTRAK for tests: keeps bulk sets per header address and replays
+// them on a dump request. It follows the Data List as this repo reads it, so it
+// checks the editor's logic, not the real device.
+
+export class FakeSeqtrak {
+  constructor() {
+    this.sets = new Map(); // "mm nn" -> [messages]
+    this.pending = null;
+    this.listeners = new Set();
+    this.sent = [];
+  }
+
+  key(mm, nn) {
+    return `${mm} ${nn}`;
+  }
+
+  /** Put a bulk set (header, blocks, footer) into memory. */
+  load(messages) {
+    const h = messages[0];
+    this.sets.set(this.key(h[9], h[10]), messages.map((m) => [...m]));
+  }
+
+  /** Handle a message from the editor. */
+  receive(bytes) {
+    this.sent.push([...bytes]);
+    if (bytes[0] !== 0xf0 || bytes[1] !== 0x43) return;
+    const kind = bytes[2] >> 4;
+    if (kind === 2 && bytes[6] === 0x11) {
+      const set = this.sets.get(this.key(bytes[7], bytes[8]));
+      if (set) setTimeout(() => set.forEach((m) => this.emit(m)), 1);
+      return;
+    }
+    if (kind === 0) {
+      const addrHigh = bytes[8];
+      if (addrHigh === 0x11) this.pending = [bytes];
+      else if (this.pending) this.pending.push(bytes);
+      if (addrHigh === 0x12 && this.pending) {
+        this.load(this.pending);
+        this.pending = null;
+      }
+    }
+  }
+
+  emit(bytes) {
+    for (const fn of this.listeners) fn([...bytes]);
+  }
+
+  /** An io object as the editor's midi.js provides it. */
+  io() {
+    const self = this;
+    return {
+      send: (b) => self.receive(b),
+      sendAll: async (list) => list.forEach((b) => self.receive(b)),
+      collect(isLast, { idleMs = 50 } = {}) {
+        return new Promise((resolve) => {
+          const got = [];
+          let idle;
+          const fn = (b) => {
+            got.push(b);
+            clearTimeout(idle);
+            if (isLast(b)) finish();
+            else idle = setTimeout(finish, Math.min(idleMs, 50));
+          };
+          const finish = () => { clearTimeout(idle); self.listeners.delete(fn); resolve(got); };
+          idle = setTimeout(finish, 100);
+          self.listeners.add(fn);
+        });
+      },
+    };
+  }
+}

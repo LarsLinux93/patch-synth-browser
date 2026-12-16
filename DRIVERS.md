@@ -28,6 +28,16 @@ defaults and value names from a JSON spec, and its front-panel grouping from `la
 | `describeIncoming(bytes)` | Text for the log about unrequested SysEx, or `null`. |
 | `pages(patch)` | The front panel, see below. |
 
+Optional, for the browser and the checks:
+
+| Member | What the page does with it |
+|---|---|
+| `browseBanks(target)` | Banks for the "Browse sounds" list: `[{value, label}]`. |
+| `listBank(io, bank, {from, to, onItem, signal})` | Calls `onItem({slot, name, empty?, category?, engine?, bulks?, notes?})` per entry. Stops when `signal.aborted`. |
+| `patchFromItem(item, target)` | "Open": a patch from an entry that was read from the synth. |
+| `selectMessages(target, bank, item)` | "Load on track": MIDI messages that select the entry; the page then calls `readPatch`. |
+| `checks` | `[{id, label, title, needsPatch?, run(io, ctx)}]`; `run` resolves with `{ok: true \| false \| null, lines}` (`null` = information only). `ctx = {target, bank, slot, patch, confirm(text)}`. |
+
 A patch is opaque to the page: only the driver reads or changes it.
 
 `io` is `{send(bytes), sendAll(list), collect(isLast, {idleMs, maxMs})}`. `collect` resolves with the

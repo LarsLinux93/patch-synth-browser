@@ -66,13 +66,38 @@ SEQTRAK_SPEC_DIR=../seqtrak-editor/spec node --test test/*.test.mjs
 | `synths/seqtrak/` | The SEQTRAK driver: `driver.js`, `layout.json` (front-panel grouping), and the SysEx codec and patch model. |
 | `DRIVERS.md` | How to add a synth. |
 
-## SEQTRAK: what still needs a real device
+## Browse sounds
 
-The official documents leave some protocol details open (seqtrak-editor `spec/GAPS.md`). On first use, please check:
+Pick a track first, then a bank:
 
-- Does **Identity request** get a reply? If reads get no answer, try other **Device no.** values (GAPS #1).
-- After **Read from synth**, the notes say which **checksum** mode matched. Set that mode before sending.
-- Do the 4 **Format Version** bytes appear in the notes (GAPS #2)?
-- Is element 1's **wave number** the wave you expect, or the one before it (GAPS #10)?
-- **Store** an FM patch to a spare slot and load it on the SEQTRAK. Do the operator settings come along (GAPS #5)?
-- **Turn on SysEx transmit**, then turn a knob on the SEQTRAK. Its parameter change should show in the MIDI log.
+- **Preset sounds** come from the Sound List in the spec (drum, synth or DX, to match the track).
+  **Load on track** selects the sound with Bank Select and Program Change on the track's MIDI channel, then reads
+  the track into the editor. The mapping from Sound List number to bank and program is not stated in the Data List
+  (it is marked as inferred in the spec), so check that the right sound arrives.
+- **User 1-16** are read from the SEQTRAK slot by slot, with one dump request each. Narrow the slot range to
+  go faster; an empty slot waits about a second for a reply. **Open** shows the sound read from the slot without
+  sending anything. **Load on track** selects it on the track, as for presets.
+
+## Load/save checks
+
+One-click tests for the load and save routines. Run them in order and use **Copy report** to send the result.
+
+| Check | What it does | Expected |
+|---|---|---|
+| 1. Round trip | Reads the track, sends it back unchanged, reads it again. | PASS: all blocks match. |
+| 2. Init to track | Sends a new init patch to the track and reads it back. | PASS, or a list of what the SEQTRAK changed. |
+| 3. Read user slot | Dumps the chosen user slot. | INFO: the name and blocks, or "no blocks" for an empty slot. |
+| 4. Store and verify | Stores the patch in the editor to the chosen slot (overwrites it, asks first), dumps the slot and compares. | PASS. |
+
+Then, by hand: power the SEQTRAK off and on, and run check 3 on the same slot. The sound should still be there.
+
+If storing fails, try these settings under "Connect" one at a time and run check 4 again:
+
+- **Send Format Version block.** It is on by default. It reuses the 4 bytes from the last read, so read a track
+  first (check 1 does).
+- **Arpeggiator in user store: leave out.** In user memory every block is addressed as part 0, but the arpeggiator
+  block is listed for parts 7-9 only, so the SEQTRAK may reject it (spec GAPS #7).
+- **Checksum.** Use the mode that the read reports as valid.
+
+For FM sounds it is not documented how the DX blocks are addressed in user memory (spec GAPS #34). Check 4 with
+an FM patch on the DX track shows what comes back.

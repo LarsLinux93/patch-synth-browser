@@ -14,6 +14,8 @@ import { isStringParam } from './codec.js';
 export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-editor/7e5b16f018295487b6067e657fd40c6d08f1cf03/spec/';
 
 // Algorithm paths, read from the chart on Data List p.161 ("a>b" = a modulates b).
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const DX_ALGORITHMS = [
   '4>3>2>1', '3>2, 4>2, 2>1', '3>2>1, 4>1', '4>2>1, 4>3>1', '2>1, 3>1, 4>1', '1 alone; 4>3>2',
   '4>3, 3>1, 3>2', '2>1; 4>3', '4>1, 4>2, 4>3', '1 alone; 4>2, 4>3', '1, 2 alone; 4>3', '1 2 3 4 (all carriers)',
@@ -56,7 +58,18 @@ class SeqtrakDriver {
         ],
         title: 'Which bytes the bulk checksum covers. After a read, the notes say which one the SEQTRAK uses.',
       },
-      includeFormatVersion: { label: 'Send Format Version block', type: 'checkbox', value: false, title: 'Its 4 data bytes are undocumented; only sent if a read returned them.' },
+      includeFormatVersion: {
+        label: 'Send Format Version block', type: 'checkbox', value: true,
+        title: 'A bulk set is documented as header, Format Version, blocks, footer. Its 4 data bytes are undocumented, so the bytes from the last read are reused; nothing is sent until something has been read.',
+      },
+      userArpeggiator: {
+        label: 'Arpeggiator in user store', type: 'select', value: 'include',
+        options: [
+          { value: 'include', label: 'include (as part 0)' },
+          { value: 'omit', label: 'leave out' },
+        ],
+        title: 'In user memory every block is part 0 (DL p.120), but the arpeggiator block is listed for parts 7-9 only (DL p.119, GAPS #7). If storing fails, try leaving it out.',
+      },
     };
     this.store = {
       banks: Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `User ${i + 1}` })),
@@ -100,6 +113,7 @@ class SeqtrakDriver {
     const bulks = (await wait).map(parseMessage).filter((m) => m.type === 'bulk');
     if (!bulks.length) throw new Error('No reply. Check the device number, the MIDI ports and the log.');
     const patch = Patch.fromBulks(this.spec, bulks, target);
+    if (patch.formatVersion) this.lastFormatVersion = patch.formatVersion;
     return { patch, notes: this.receiveNotes(patch, bulks) };
   }
 
@@ -116,14 +130,24 @@ class SeqtrakDriver {
     return notes;
   }
 
+  /** Remember the Format Version bytes of the last read, to send with patches that have none. */
+  noteFormatVersion(patch) {
+    if (patch.formatVersion) this.lastFormatVersion = patch.formatVersion;
+    else if (this.lastFormatVersion) patch.formatVersion = this.lastFormatVersion;
+  }
+
   /** Messages that load the patch into a track's edit buffer. */
   sendMessages(patch, target = patch.part) {
+    this.noteFormatVersion(patch);
     return patch.toBulks({ kind: 'editBuffer', part: target }, this.sendOptions());
   }
 
   /** Messages that store the patch to User bank (1-16), slot (1-128). Overwrites the slot. */
   storeMessages(patch, bank, slot) {
-    return patch.toBulks({ kind: 'user', bank, program: slot - 1 }, this.sendOptions());
+    this.noteFormatVersion(patch);
+    const msgs = patch.toBulks({ kind: 'user', bank, program: slot - 1 }, this.sendOptions());
+    if (this.settings.userArpeggiator.value === 'omit') return msgs.filter((m) => !(m[8] === 0x31 && m[9] === 0x50));
+    return msgs;
   }
 
   storedNote(patch, bank, slot) {
@@ -141,6 +165,169 @@ class SeqtrakDriver {
     const part = header.addr[1] === 0x02 ? header.addr[2] : fallbackTarget;
     const patch = Patch.fromBulks(this.spec, bulks, part);
     return { patch, notes: this.receiveNotes(patch, bulks) };
+  }
+
+  // ---------- browser ----------
+
+  /** Banks the browser can list for a target track. */
+  browseBanks(target) {
+    const group = trackGroup(target);
+    const preset = { drum: 'drum', synth: 'synth', dx: 'dx' }[group];
+    return [
+      { value: `preset:${preset}`, label: `Preset ${preset} sounds (from the Sound List)` },
+      ...this.store.banks.map((b) => ({ value: `user:${b.value}`, label: `${b.label} (read from the SEQTRAK)` })),
+    ];
+  }
+
+  /**
+   * List a bank. Presets come from the spec's Sound List at once. User banks are read
+   * slot by slot with a dump request (11 mm nn); onItem(item) is called as each one arrives.
+   * item = {slot, name, empty?, notes?, bulks?}. Stop early with signal.aborted.
+   */
+  async listBank(io, bankValue, { onItem = () => {}, signal = {}, from = 1, to = 128 } = {}) {
+    const [kind, arg] = bankValue.split(':');
+    if (kind === 'preset') {
+      for (const s of this.spec.raw.sounds.sounds[arg]) {
+        onItem({ slot: s.no, name: s.name, category: s.category });
+      }
+      return;
+    }
+    const bank = Number(arg);
+    for (let slot = from; slot <= to && !signal.aborted; slot++) {
+      onItem(await this.readUserSlot(io, bank, slot));
+    }
+  }
+
+  /** Dump one user slot. Resolves with {slot, name, empty, bulks, notes}. */
+  async readUserSlot(io, bank, slot, idleMs = 400) {
+    const mm = 0x02 + bank;
+    const nn = slot - 1;
+    const isFooter = (b) => b[6] === 0x12 && b[7] === mm && b[8] === nn;
+    const wait = io.collect(isFooter, { idleMs, maxMs: 5000 });
+    io.send(dumpRequest([0x11, mm, nn], this.device));
+    const bulks = (await wait).map(parseMessage).filter((m) => m.type === 'bulk');
+    const blocks = bulks.filter((m) => m.addr[0] !== 0x11 && m.addr[0] !== 0x12);
+    if (!blocks.length) return { slot, name: '', empty: true, bulks, notes: ['No blocks came back.'] };
+    const patch = Patch.fromBulks(this.spec, bulks, 0);
+    if (patch.formatVersion) this.lastFormatVersion = patch.formatVersion;
+    return { slot, name: patch.name.trim(), engine: patch.engine, empty: false, bulks, notes: this.receiveNotes(patch, bulks) };
+  }
+
+  /** Open a listed user sound in the editor, for a target track (FM sounds go to the DX track). */
+  patchFromItem(item, target) {
+    const isFm = item.engine === 'fm';
+    const part = isFm ? 9 : target === 9 ? 7 : target;
+    return Patch.fromBulks(this.spec, item.bulks, part);
+  }
+
+  /**
+   * MIDI messages that select a listed sound on the target track: Bank Select MSB 63,
+   * LSB (preset 0-31 / user 32-47), Program Change, on the track's channel (flows.md 7).
+   * Presets use the spec's inferred Sound List mapping (midi.json sound_number_to_bank).
+   */
+  selectMessages(target, bankValue, item) {
+    const [kind, arg] = bankValue.split(':');
+    const track = this.spec.raw.midi.tracks.find((t) => t.part === target);
+    const ch = track.channel - 1;
+    let lsb;
+    let program;
+    if (kind === 'preset') {
+      lsb = Math.floor((item.slot - 1) / 128);
+      program = (item.slot - 1) % 128;
+    } else {
+      lsb = 31 + Number(arg);
+      program = item.slot - 1;
+    }
+    return [[0xb0 | ch, 0x00, 63], [0xb0 | ch, 0x20, lsb], [0xc0 | ch, program]];
+  }
+
+  // ---------- load/save checks ----------
+
+  /**
+   * One-click checks for the load and save routines. Each run(io, ctx) resolves with
+   * {ok, lines}. ctx = {target, bank, slot, patch, confirm(text)}.
+   */
+  get checks() {
+    return [
+      {
+        id: 'roundtrip',
+        label: '1. Round trip',
+        title: 'Read the track, send it back unchanged, read it again. The bytes should match.',
+        run: async (io, ctx) => {
+          const a = await this.readPatch(io, ctx.target);
+          await io.sendAll(this.sendMessages(a.patch, ctx.target));
+          await wait(300);
+          const b = await this.readPatch(io, ctx.target);
+          return this.compareReport(`Track ${TRACK_NAMES[ctx.target]}: read, sent back, read again.`, a.patch, b.patch, [...a.notes, ...b.notes]);
+        },
+      },
+      {
+        id: 'init',
+        label: '2. Init to track',
+        title: 'Send a new init patch to the track and read it back.',
+        run: async (io, ctx) => {
+          const sent = this.newPatch(ctx.target);
+          await io.sendAll(this.sendMessages(sent, ctx.target));
+          await wait(300);
+          const got = await this.readPatch(io, ctx.target);
+          return this.compareReport(`Init ${sent.engine === 'fm' ? 'FM' : 'AWM2'} patch sent to ${TRACK_NAMES[ctx.target]}, then read back.`, sent, got.patch, got.notes);
+        },
+      },
+      {
+        id: 'readslot',
+        label: '3. Read user slot',
+        title: 'Dump the user bank and slot chosen under "Store to".',
+        run: async (io, ctx) => {
+          const item = await this.readUserSlot(io, ctx.bank, ctx.slot, 1500);
+          const lines = [`User ${ctx.bank} slot ${ctx.slot}: ${item.empty ? 'no blocks returned' : `"${item.name}", ${item.engine}`}.`, ...item.notes];
+          lines.push(`Messages received: ${item.bulks.length}. Addresses: ${item.bulks.map((m) => hex(m.addr)).join(', ') || 'none'}.`);
+          return { ok: null, lines }; // information only: an empty slot is a valid answer
+        },
+      },
+      {
+        id: 'store',
+        label: '4. Store and verify',
+        title: 'Store the patch in the editor to the chosen user slot (overwrites it), then dump the slot and compare.',
+        needsPatch: true,
+        run: async (io, ctx) => {
+          if (!ctx.confirm(`Overwrite User ${ctx.bank} slot ${ctx.slot} with "${ctx.patch.name.trim()}" for this check?`)) {
+            return { ok: false, lines: ['Cancelled.'] };
+          }
+          await io.sendAll(this.storeMessages(ctx.patch, ctx.bank, ctx.slot));
+          await wait(500);
+          const item = await this.readUserSlot(io, ctx.bank, ctx.slot, 1500);
+          if (item.empty) return { ok: false, lines: [`Stored "${ctx.patch.name.trim()}" to User ${ctx.bank} slot ${ctx.slot}, but the slot dump returned no blocks.`, ...item.notes] };
+          const got = Patch.fromBulks(this.spec, item.bulks, ctx.patch.part);
+          return this.compareReport(`Stored "${ctx.patch.name.trim()}" (${ctx.patch.engine}) to User ${ctx.bank} slot ${ctx.slot}, then dumped the slot.`, ctx.patch, got, item.notes);
+        },
+      },
+    ];
+  }
+
+  /** Compare two patches block by block; differences are listed by parameter name. */
+  compareReport(title, sent, got, notes = []) {
+    const lines = [title, ...notes];
+    const diffs = [];
+    for (const [key, a] of sent.blocks) {
+      const b = got.blocks.get(key);
+      if (!b) { diffs.push(`${key}: missing in the second read`); continue; }
+      const block = this.spec.block(a.blockId);
+      const covered = new Set();
+      for (const param of block.params) {
+        for (let i = 0; i < param.size; i++) covered.add(param.offset + i);
+        const va = JSON.stringify(sent.get(a.blockId, a.vars, param.id));
+        const vb = JSON.stringify(got.get(b.blockId, b.vars, param.id));
+        if (va !== vb) diffs.push(`${key} ${param.id}: sent ${va}, got ${vb}`);
+      }
+      for (let i = 0; i < a.data.length; i++) {
+        if (!covered.has(i) && a.data[i] !== b.data[i]) diffs.push(`${key} reserved byte 0x${i.toString(16)}: sent ${a.data[i]}, got ${b.data[i]}`);
+      }
+    }
+    for (const key of got.blocks.keys()) if (!sent.blocks.has(key)) diffs.push(`${key}: only in the second read`);
+    lines.push(diffs.length ? `${diffs.length} differences:` : 'All blocks match byte for byte.');
+    lines.push(...diffs.slice(0, 200));
+    if (diffs.length > 200) lines.push(`… and ${diffs.length - 200} more.`);
+    return { ok: diffs.length === 0, lines };
   }
 
   // ---------- extra buttons ----------
