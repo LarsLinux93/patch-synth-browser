@@ -81,6 +81,24 @@ Pick a track first, then a bank:
   is marked "(may be empty)". **Open** shows the sound read from the slot without
   sending anything. **Load on track** selects it on the track, as for presets.
 
+## Import a DX7 cartridge
+
+"Import .syx" also takes a DX7 32-voice cartridge (`F0 43 0n 09 20 00`, 4104 bytes). Each voice is converted
+for the SEQTRAK DX track and listed under "Imported bank", with its original name. "Open" loads one voice into
+the editor; "Store selected…" stores the ticked voices to consecutive slots of a user bank, after one
+confirmation, and waits for the SEQTRAK's receipt after each one.
+
+The SEQTRAK DX engine has 4 operators and 12 algorithms, the DX7 6 and 32, so this is an approximation.
+For each voice the converter (`synths/seqtrak/dx7.js`) tries every set of 4 operators with every SEQTRAK
+algorithm and keeps the one that loses least: carriers stay carriers, loud operators are kept, and
+modulation links are kept where possible. Lost: two operators, the per-operator break point (the SEQTRAK
+uses C3) and the DX7's function data. Detune, feedback and pitch EG levels are rough mappings. The
+category is guessed from the name.
+
+Sources: DX7 Operating Manual, MIDI Data Format (voice parameters and ranges, 32-voice bulk) and p.13
+(LFO waves); SEQTRAK Data List p.161 (algorithms). The manual does not show how the 4096 bytes pack the
+voices; the standard 128-byte cartridge layout is used and is unconfirmed.
+
 ## Load/save checks
 
 One-click tests for the load and save routines. Run them in order and use **Copy report** to send the result.

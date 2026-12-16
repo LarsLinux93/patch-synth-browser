@@ -33,7 +33,26 @@
     <button id="read">Read from synth</button>
     <button id="init">New init patch</button>
     <label>Import .syx <input id="import" type="file" accept=".syx"></label>
+    <small>(a sound, or a bank such as a DX7 cartridge)</small>
   </p>
+</fieldset>
+
+<fieldset id="bank-import" hidden>
+  <legend>Imported bank</legend>
+  <p id="bank-title"></p>
+  <ul id="bank-notes"></ul>
+  <p>
+    <label>Store to <select id="bank-store-bank"></select></label>
+    <label>from slot <input id="bank-first" type="number" min="1" value="1" size="4"></label>
+    <button id="bank-all">Select all</button>
+    <button id="bank-none">Select none</button>
+    <button id="bank-store" class="danger">Store selected…</button>
+    <button id="bank-stop" disabled>Stop</button>
+    <span id="bank-status"></span>
+  </p>
+  <p><small>Selected sounds go to consecutive slots, starting at "from slot". Each store overwrites that slot.
+    "Open" loads one sound into the editor, to try it on its track before storing.</small></p>
+  <table id="bank-table"></table>
 </fieldset>
 
 <fieldset id="browse">

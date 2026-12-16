@@ -125,6 +125,81 @@ function loadSyx(bytes, source) {
   }
 }
 
+// ---------- bank import (optional driver member importBank) ----------
+const bankImport = { items: [], stop: false };
+
+function showBank(bank, source) {
+  bankImport.items = bank.items;
+  $('bank-import').hidden = false;
+  $('bank-title').textContent = `${bank.title} from ${source}: ${bank.items.length} sounds.`;
+  $('bank-notes').replaceChildren(...bank.notes.map((n) => el('li', {}, n)));
+  $('bank-table').replaceChildren();
+  $('bank-store-bank').replaceChildren(...state.driver.store.banks.map((b) => el('option', { value: b.value }, b.label)));
+  renderBankTable();
+  status(`Imported ${bank.items.length} sounds from ${source}. See "Imported bank".`);
+}
+
+function bankSelection() {
+  return bankImport.items.filter((it) => $(`bank-pick-${it.index}`)?.checked);
+}
+
+function renderBankTable() {
+  const first = Math.max(1, Number($('bank-first').value) || 1);
+  const picked = new Set(bankSelection().map((it) => it.index));
+  const fresh = !$('bank-table').rows.length;
+  let slot = first;
+  $('bank-table').replaceChildren(
+    el('tr', {}, el('th', {}, ''), el('th', {}, '#'), el('th', {}, 'Name'), el('th', {}, 'Category'), el('th', {}, 'Slot'), el('th', {}, 'Conversion'), el('th', {}, ''), el('th', {}, 'Result')),
+    ...bankImport.items.map((it) => {
+      const on = fresh || picked.has(it.index);
+      const box = el('input', { type: 'checkbox', id: `bank-pick-${it.index}`, checked: on, onchange: renderBankTable });
+      const to = on ? slot++ : null;
+      return el('tr', {},
+        el('td', {}, box), el('td', {}, String(it.index)), el('td', {}, it.name), el('td', {}, it.category),
+        el('td', {}, to ? String(to) : ''), el('td', {}, el('small', {}, it.info)),
+        el('td', {}, el('button', { onclick: () => loadPatch(state.driver.clone(it.patch), [`Opened ${it.name} from the imported bank. Send it to its track to listen; nothing is stored yet.`, it.info]) }, 'Open')),
+        el('td', { id: `bank-result-${it.index}` }, ''));
+    }));
+}
+
+async function storeBank() {
+  if (!midiReady()) return;
+  const items = bankSelection();
+  if (!items.length) { status('Select at least one sound to store.', true); return; }
+  const bank = Number($('bank-store-bank').value);
+  const bankName = $('bank-store-bank').selectedOptions[0].textContent;
+  const first = Math.max(1, Number($('bank-first').value) || 1);
+  const last = first + items.length - 1;
+  if (last > state.driver.store.slots) { status(`${items.length} sounds from slot ${first} would end at slot ${last}; the last slot is ${state.driver.store.slots}.`, true); return; }
+  if (!confirm(`Overwrite ${bankName}, slots ${first} to ${last}, with ${items.length} imported sounds?\n\nWhat is stored in those slots now will be lost.`)) return;
+  bankImport.stop = false;
+  $('bank-stop').disabled = false;
+  $('bank-store').disabled = true;
+  let done = 0, noReceipt = 0, failed = 0;
+  try {
+    for (const [i, it] of items.entries()) {
+      if (bankImport.stop) break;
+      const slot = first + i;
+      $('bank-status').textContent = `Storing ${i + 1} of ${items.length}: "${it.name}" to slot ${slot}…`;
+      let result = { ok: null, note: 'sent' };
+      if (state.driver.storeWithReceipt) result = await state.driver.storeWithReceipt(io, it.patch, bank, slot);
+      else await io.sendAll(state.driver.storeMessages(it.patch, bank, slot));
+      if (result.ok === false) failed++;
+      if (result.ok === null) noReceipt++;
+      done++;
+      $(`bank-result-${it.index}`).textContent = `slot ${slot}: ${result.note}`;
+    }
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $('bank-stop').disabled = true;
+    $('bank-store').disabled = false;
+  }
+  const extra = [failed && `${failed} reported an error`, noReceipt && `${noReceipt} without a receipt`].filter(Boolean).join(', ');
+  $('bank-status').textContent = `Stored ${done} of ${items.length} to ${bankName} from slot ${first}${extra ? ` (${extra})` : ''}.`;
+  status($('bank-status').textContent, Boolean(failed));
+}
+
 // ---------- sending ----------
 async function sendPatch() {
   if (!midiReady()) return;
@@ -492,11 +567,20 @@ async function start() {
   $('init').onclick = newInit;
   $('import').onchange = async (e) => {
     const f = e.target.files[0];
-    if (f) loadSyx(new Uint8Array(await f.arrayBuffer()), f.name);
+    if (!f) return;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const bank = state.driver.importBank ? state.driver.importBank(bytes) : null;
+    if (bank) showBank(bank, f.name);
+    else loadSyx(bytes, f.name);
   };
   $('name').onchange = () => liveSend(state.driver.setName(state.patch, $('name').value));
   $('send').onclick = sendPatch;
   $('store').onclick = storePatch;
+  $('bank-store').onclick = storeBank;
+  $('bank-stop').onclick = () => { bankImport.stop = true; };
+  $('bank-first').oninput = renderBankTable;
+  $('bank-all').onclick = () => { bankImport.items.forEach((it) => { $(`bank-pick-${it.index}`).checked = true; }); renderBankTable(); };
+  $('bank-none').onclick = () => { bankImport.items.forEach((it) => { $(`bank-pick-${it.index}`).checked = false; }); renderBankTable(); };
   $('export').onclick = exportSyx;
   $('share').onclick = copyShareLink;
   $('log-clear').onclick = () => $('log').replaceChildren();

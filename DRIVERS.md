@@ -41,6 +41,8 @@ Optional, for the browser and the checks:
 | `patchFields(patch)` | Extra fields for the Patch panel: `[{label, title, options: [{value, label}], get(), set(value)}]`. The page asks again after each change, so one field can change the options of another. |
 | `storeHint(patch)` | A line shown next to the Store button, e.g. where the synth will file the patch. |
 | `browseCategories(target)` | Category names for the browser's Category filter; list entries carry `category`. |
+| `importBank(bytes)` | Called first on "Import .syx": a bank file in another format, converted to this synth's patches, as `{title, notes, items: [{index, name, category, info, patch}]}`; `null` if the file is not one. The page lists the items and can store a selection to consecutive slots. |
+| `storeWithReceipt(io, patch, bank, slot)` | Store and wait for the synth's reply; resolves with `{ok: true \| false \| null, note}` (`null` = no reply). Used for batch stores; without it the page sends `storeMessages`. |
 
 A patch is opaque to the page: only the driver reads or changes it.
 
