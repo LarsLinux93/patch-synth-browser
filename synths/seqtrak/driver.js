@@ -64,12 +64,12 @@ class SeqtrakDriver {
         title: 'A bulk set is documented as header, Format Version, blocks, footer. Its 4 data bytes are undocumented, so the bytes from the last read are reused; nothing is sent until something has been read.',
       },
       userArpeggiator: {
-        label: 'Arpeggiator in user store', type: 'select', value: 'omit',
+        label: 'Arpeggiator in user store', type: 'select', value: 'include',
         options: [
+          { value: 'include', label: 'include if the sound has one' },
           { value: 'omit', label: 'leave out' },
-          { value: 'include', label: 'include (as part 0)' },
         ],
-        title: 'A user-slot dump from a SEQTRAK has no arpeggiator block (seen on hardware), so it is left out of user stores.',
+        title: 'On hardware, a user slot holding a drum sound had no arpeggiator block, and one holding a synth sound had one (at part 0). So it is sent when the sound has it.',
       },
     };
     this.store = {
@@ -345,7 +345,12 @@ class SeqtrakDriver {
         if (!covered.has(i) && a.data[i] !== b.data[i]) reserved.push(`${key} reserved byte 0x${i.toString(16)}: sent ${a.data[i]}, got ${b.data[i]}`);
       }
     }
-    for (const key of got.blocks.keys()) if (!sent.blocks.has(key)) diffs.push(`${key}: only in the second read`);
+    for (const key of got.blocks.keys()) {
+      if (sent.blocks.has(key)) continue;
+      // The SEQTRAK adds an arpeggiator block to a synth-type user slot on its own.
+      if (key === 'sound_arpeggiator') reserved.push(`${key}: only in the second read (added by the SEQTRAK)`);
+      else diffs.push(`${key}: only in the second read`);
+    }
     if (!diffs.length) lines.push(reserved.length ? 'All documented parameters match.' : 'All blocks match byte for byte.');
     else {
       lines.push(`${diffs.length} parameter differences:`);
@@ -353,7 +358,7 @@ class SeqtrakDriver {
       if (diffs.length > 200) lines.push(`… and ${diffs.length - 200} more.`);
     }
     // Reserved (undocumented) bytes: the SEQTRAK keeps its own values there, so they do not fail a check.
-    if (reserved.length) lines.push(`Information only, ${reserved.length} reserved-byte differences:`, ...reserved.slice(0, 100));
+    if (reserved.length) lines.push(`Information only, ${reserved.length} differences in reserved bytes or blocks the SEQTRAK manages itself:`, ...reserved.slice(0, 100));
     return { ok: diffs.length === 0, lines };
   }
 

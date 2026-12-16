@@ -96,5 +96,5 @@ test('reserved-byte differences are information, not failures', () => {
   b.instance('sound_lfo').data[0x0d] = 0;
   const r = driver.compareReport('t', a, b);
   assert.equal(r.ok, true);
-  assert.match(r.lines.join('\n'), /Information only, 1 reserved-byte differences/);
+  assert.match(r.lines.join('\n'), /Information only, 1 differences in reserved bytes/);
 });

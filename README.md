@@ -96,7 +96,10 @@ Findings from the first hardware test (2026-12-16) are built in:
 - **Checksum.** The SEQTRAK's bulk checksum covers the model ID, address and data, but not the byte count.
   Bulk sets with any other checksum are ignored, while single parameter changes (no checksum) still work.
 - **Names** are UTF-8 packed 8-to-7: a byte with the top bits, then 7 bytes ("hats08" = `00 68 61 74 73 30 38 00`).
-- **User slots have no arpeggiator block**, so it is left out when storing (setting "Arpeggiator in user store").
+- **Arpeggiator block in user slots:** a slot holding a drum sound had none, one holding a synth sound had one (at
+  part 0). It is sent when the sound has one; the setting "Arpeggiator in user store" can leave it out.
+- **Reserved bytes** are kept by the SEQTRAK at its own values, and byte `0x65` of the name block changes with the
+  sound (likely a sound type; unconfirmed). The checks list these as information, not failures.
 - **Format Version** read from the SEQTRAK: `01 01 00 00`. It is reused when sending.
 
 Checks 1 and 4 change something before sending (volume, or a "CHK hh:mm:ss" name), so a PASS proves the SEQTRAK
