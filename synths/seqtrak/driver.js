@@ -34,8 +34,23 @@ export async function createDriver({ specBase = SPEC_BASE, loadJson, layout } = 
     return r.json();
   });
   const spec = await loadSpec((path) => getJson(specBase + path));
+  applyHardwareOverrides(spec);
   if (!layout) layout = await getJson(new URL('./layout.json', import.meta.url).href);
   return new SeqtrakDriver(spec, layout);
+}
+
+/**
+ * Corrections from tests on a real SEQTRAK that the pinned spec does not have yet.
+ * Each one is a no-op once the spec contains it.
+ */
+export function applyHardwareOverrides(spec) {
+  // The DX track has an LFO block too: a part 9 dump contains 31 49 00, and a user
+  // slot holding an FM sound returns sound_lfo (2026-12-16). The Data List lists it
+  // for parts 0-8 and 10 only.
+  const lfo = spec.block('sound_lfo');
+  if (lfo.index.p && !lfo.index.p.values.includes(9)) lfo.index.p.values = [...lfo.index.p.values, 9].sort((a, b) => a - b);
+  const fm = spec.raw.soundPatch.engines.fm.blocks;
+  if (!fm.includes('sound_lfo')) fm.splice(fm.indexOf('sound_insertion_b') + 1, 0, 'sound_lfo');
 }
 
 class SeqtrakDriver {

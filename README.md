@@ -98,6 +98,9 @@ Findings from the first hardware test (2026-12-16) are built in:
 - **Names** are UTF-8 packed 8-to-7: a byte with the top bits, then 7 bytes ("hats08" = `00 68 61 74 73 30 38 00`).
 - **Arpeggiator block in user slots:** a slot holding a drum sound had none, one holding a synth sound had one (at
   part 0). It is sent when the sound has one; the setting "Arpeggiator in user store" can leave it out.
+- **FM sounds have an LFO block** (`31 49 00` on the DX track), although the Data List lists it for the other
+  tracks only. The editor adds it for FM sounds (`applyHardwareOverrides` in `synths/seqtrak/driver.js`).
+- **FM blocks in user memory** keep their fixed addresses (`48 09 00`, `49 o9 00`); storing and reading back works.
 - **Reserved bytes** are kept by the SEQTRAK at its own values, and byte `0x65` of the name block changes with the
   sound (likely a sound type; unconfirmed). The checks list these as information, not failures.
 - **Format Version** read from the SEQTRAK: `01 01 00 00`. It is reused when sending.

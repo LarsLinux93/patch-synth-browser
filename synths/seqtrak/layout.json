@@ -220,7 +220,8 @@
    "id": "lfo",
    "title": "LFO",
    "engines": [
-    "awm2"
+    "awm2",
+    "fm"
    ],
    "sections": [
     {
