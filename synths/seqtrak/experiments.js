@@ -232,7 +232,7 @@ export function experiments(driver) {
     {
       id: 'P7', kind: 'info', track: 'user slots',
       label: 'P7 Empty-slot replies',
-      hypothesis: 'A dump request for an empty user slot returns the last sound that was read or written, not "nothing" (User 16 slots 1-16 all returned the same sound).',
+      hypothesis: 'A dump request for an empty user slot returns the blocks of the user slot read just before it (confirmed 12-16: slot 50 repeated slot 120, then slot 121). The browser now uses this to mark empty slots.',
       source: 'SEQTRAK P2 runs before and after a factory reset (12-16)',
       expect: 'Reads the chosen slot, then slot 50, then the slot after the chosen one, then slot 50 again. If slot 50 is empty and follows whatever was read before it, the hypothesis holds.',
       run: async (io, ctx) => {
@@ -252,10 +252,13 @@ export function experiments(driver) {
       source: 'SEQTRAK dumps (12-16); User Guide 9.5',
       expect: 'First save small edits of two presets from different categories on the SEQTRAK ([ALL] + Sound Design knob 1), for example a Bass and a Pad. Then pick User 1 above and press Read (slots 1-16): the edits should be there as "..._edit01", and bytes 0x66-0x67 should differ by category.',
       run: async (io, ctx) => {
-        const lines = [`User ${ctx.bank}, slots 1-16: name, type, bytes 0x64-0x69.`];
-        for (let slot = 1; slot <= 16; slot++) {
-          const item = await driver.readUserSlot(io, ctx.bank, slot);
-          if (item.empty) { lines.push(`${slot}: empty`); continue; }
+        const lines = [`User ${ctx.bank}, slots 1-16: name, type, bytes 0x64-0x69. Empty slots are detected as in the browser (P7).`];
+        const items = [];
+        await driver.listBank(io, `user:${ctx.bank}`, { from: 1, to: 16, onItem: (i) => items.push(i) });
+        for (const item of items) {
+          const slot = item.slot;
+          if (item.empty) { lines.push(`${slot}: empty${item.echo ? ' (repeated the previous slot)' : ''}`); continue; }
+          if (item.uncertain) lines.push(`${slot}: may be empty (same as the previous read):`);
           const p = driver.patchFromItem(item, 7);
           lines.push(`${slot}: "${item.name}" (${item.engine}), type ${driver.soundType(p)}, filed as ${driver.categoryLabel(driver.category(p).group, driver.category(p).category)}, ${hex(nameTail(p))}`);
         }

@@ -298,7 +298,7 @@ function browseRow(bank, item) {
   }, 'Load on track');
   return el('tr', { 'data-name': (item.name || '').toLowerCase(), 'data-category': (item.category || '').toLowerCase() },
     el('td', {}, String(item.slot)),
-    el('td', {}, item.empty ? '(empty)' : item.name),
+    el('td', { title: (item.notes || []).join('\n') }, item.empty ? '(empty)' : `${item.name}${item.uncertain ? ' (may be empty)' : ''}`),
     el('td', {}, item.empty ? '' : `${item.group && item.group !== 'Drum' && item.group !== 'Synth' ? `${item.group} / ` : ''}${item.category || ''}`),
     el('td', {}, item.engine || ''),
     el('td', {}, open || ''), el('td', {}, play || ''));

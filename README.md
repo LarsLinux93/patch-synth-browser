@@ -75,7 +75,10 @@ Pick a track first, then a bank:
   the track into the editor. The mapping from Sound List number to bank and program is not stated in the Data List
   (it is marked as inferred in the spec), so check that the right sound arrives.
 - **User 1-16** are read from the SEQTRAK slot by slot, with one dump request each. Narrow the slot range to
-  go faster; an empty slot waits about a second for a reply. **Open** shows the sound read from the slot without
+  go faster. The SEQTRAK answers a request for an empty slot with a copy of the user slot it read just before
+  (seen on hardware, test P7). So when a slot repeats the slot read before it, the browser reads another sound
+  and that slot again: if it now repeats the other sound, it is listed as empty. A slot that cannot be re-checked
+  is marked "(may be empty)". **Open** shows the sound read from the slot without
   sending anything. **Load on track** selects it on the track, as for presets.
 
 ## Load/save checks
