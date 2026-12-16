@@ -329,6 +329,7 @@ class SeqtrakDriver {
   compareReport(title, sent, got, notes = []) {
     const lines = [title, ...notes];
     const diffs = [];
+    const reserved = [];
     for (const [key, a] of sent.blocks) {
       const b = got.blocks.get(key);
       if (!b) { diffs.push(`${key}: missing in the second read`); continue; }
@@ -341,13 +342,18 @@ class SeqtrakDriver {
         if (va !== vb) diffs.push(`${key} ${param.id}: sent ${va}, got ${vb}`);
       }
       for (let i = 0; i < a.data.length; i++) {
-        if (!covered.has(i) && a.data[i] !== b.data[i]) diffs.push(`${key} reserved byte 0x${i.toString(16)}: sent ${a.data[i]}, got ${b.data[i]}`);
+        if (!covered.has(i) && a.data[i] !== b.data[i]) reserved.push(`${key} reserved byte 0x${i.toString(16)}: sent ${a.data[i]}, got ${b.data[i]}`);
       }
     }
     for (const key of got.blocks.keys()) if (!sent.blocks.has(key)) diffs.push(`${key}: only in the second read`);
-    lines.push(diffs.length ? `${diffs.length} differences:` : 'All blocks match byte for byte.');
-    lines.push(...diffs.slice(0, 200));
-    if (diffs.length > 200) lines.push(`… and ${diffs.length - 200} more.`);
+    if (!diffs.length) lines.push(reserved.length ? 'All documented parameters match.' : 'All blocks match byte for byte.');
+    else {
+      lines.push(`${diffs.length} parameter differences:`);
+      lines.push(...diffs.slice(0, 200));
+      if (diffs.length > 200) lines.push(`… and ${diffs.length - 200} more.`);
+    }
+    // Reserved (undocumented) bytes: the SEQTRAK keeps its own values there, so they do not fail a check.
+    if (reserved.length) lines.push(`Information only, ${reserved.length} reserved-byte differences:`, ...reserved.slice(0, 100));
     return { ok: diffs.length === 0, lines };
   }
 
