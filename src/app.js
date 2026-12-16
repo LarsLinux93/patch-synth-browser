@@ -4,10 +4,31 @@
 
 import { $, el, state, status, io, midiReady, loadDriver, wireTopBar, target, downloadSyx } from './common.js';
 
-const ui = { page: null, changed: new Set(), clip: null, collapsed: new Set() };
+const ui = { page: null, changed: new Set(), clip: null, collapsed: new Set(), origin: null };
+
+// ---------- things kept in the browser between sessions ----------
+const key = (name) => `patch-synth-browser:${state.driver.id}:${name}`;
+const stored = (name, fallback) => { try { return JSON.parse(localStorage.getItem(key(name))) ?? fallback; } catch { return fallback; } };
+const store = (name, value) => { try { localStorage.setItem(key(name), JSON.stringify(value)); } catch { /* private mode */ } };
 
 // ---------- loading a patch ----------
-function loadPatch(patch, notes = []) {
+function loadPatch(patch, notes = [], { fromSynth = false, origin = null } = {}) {
+  const fx = state.driver.fx;
+  const locks = stored('fx-lock', {});
+  const lock = fx && locks[patch.part];
+  if (lock) {
+    // Keep the effects heard on this track: take them from the patch being replaced (with any
+    // tweaks), put them into the new one, and send them if the new sound is already on the track.
+    if (state.patch && state.patch.part === patch.part) {
+      for (const s of fx.slots) lock[s.id] = fx.read(state.patch, s.id) || lock[s.id];
+      store('fx-lock', locks);
+    }
+    const msgs = [];
+    for (const s of fx.slots) if (lock[s.id] && fx.read(patch, s.id)) msgs.push(...fx.apply(patch, s.id, lock[s.id]));
+    if (fromSynth) liveSend(msgs);
+    notes = [...notes, 'Effects locked on this track: kept from before.'];
+  }
+  ui.origin = origin;
   state.patch = patch;
   ui.changed.clear();
   $('empty').hidden = true;
@@ -15,15 +36,17 @@ function loadPatch(patch, notes = []) {
   $('name').value = state.driver.getName(patch);
   renderFields();
   $('notes').replaceChildren(...notes.map((n) => el('li', {}, n)));
+  renderSave();
+  renderFx();
   render();
 }
 
-async function readFromSynth() {
+async function readFromSynth(origin = null) {
   if (!midiReady()) return;
   status('Reading…');
   try {
     const { patch, notes } = await state.driver.readPatch(io, target());
-    loadPatch(patch, notes);
+    loadPatch(patch, notes, { fromSynth: true, origin });
     status(`Read "${state.driver.getName(patch)}".`);
   } catch (e) {
     status(e.message, true);
@@ -64,20 +87,174 @@ async function sendPatch() {
   status(`Sent "${state.driver.getName(state.patch)}" to the track.`);
 }
 
-async function storePatch() {
-  if (!midiReady()) return;
-  const bank = Number($('bank').value);
-  const slot = Math.min(state.driver.store.slots, Math.max(1, Number($('slot').value) || 1));
-  const bankName = $('bank').selectedOptions[0].textContent;
+// ---------- saving: Save (overwrite where it came from) and Save as new (next free slot) ----------
+// The page remembers which user slots it has seen used or empty, so a search reads few slots.
+const slotKey = (bank, slot) => `${bank}:${slot}`;
+function markSlot(bank, slot, what, name = '') {
+  const map = stored('slots', {});
+  map[slotKey(bank, slot)] = { what, name };
+  store('slots', map);
+}
+
+function renderSave() {
+  const o = ui.origin;
+  $('save').disabled = !o;
+  $('save').textContent = o ? `Save to User ${o.bank} / ${o.slot}` : 'Save';
+  $('save').title = o ? `Overwrite User ${o.bank} slot ${o.slot}, where this sound came from` : 'Only for sounds loaded from a user bank: use Save as new';
+}
+
+async function storeTo(bank, slot) {
   const name = state.driver.getName(state.patch);
-  if (!confirm(`Overwrite ${bankName}, slot ${slot} with "${name}"?\n\nWhat is stored there now will be lost.`)) return;
-  status(`Storing "${name}"…`);
-  if (state.driver.storeWithReceipt) {
-    const r = await state.driver.storeWithReceipt(io, state.patch, bank, slot);
-    status(`Stored "${name}" to ${bankName} slot ${slot}${r.ok === false ? ` (${r.note})` : ''}.`, r.ok === false);
-  } else {
-    await io.sendAll(state.driver.storeMessages(state.patch, bank, slot));
-    status(`Stored "${name}" to ${bankName} slot ${slot}.`);
+  status(`Saving "${name}" to User ${bank} / ${slot}…`);
+  const r = state.driver.storeWithReceipt
+    ? await state.driver.storeWithReceipt(io, state.patch, bank, slot)
+    : (await io.sendAll(state.driver.storeMessages(state.patch, bank, slot)), { ok: null });
+  markSlot(bank, slot, 'used', name);
+  ui.origin = { bank, slot };
+  renderSave();
+  status(`Saved "${name}" to User ${bank} / ${slot}${r.ok === false ? ` (${r.note})` : ''}. ${state.driver.storeHint ? state.driver.storeHint(state.patch) : ''}`, r.ok === false);
+}
+
+async function save() {
+  if (!state.patch || !ui.origin || !midiReady()) return;
+  const { bank, slot } = ui.origin;
+  if (!confirm(`Overwrite User ${bank} / ${slot} with "${state.driver.getName(state.patch)}"?`)) return;
+  await storeTo(bank, slot);
+}
+
+async function saveAsNew() {
+  if (!state.patch || !midiReady()) return;
+  $('save-new').disabled = true;
+  try {
+    status('Looking for a free user slot…');
+    const map = stored('slots', {});
+    const free = await state.driver.findFreeSlot(io, {
+      known: (bank, slot) => (map[slotKey(bank, slot)] || {}).what,
+      onRead: (item, bank) => {
+        status(`Looking for a free user slot… User ${bank} / ${item.slot}`);
+        if (!item.uncertain) markSlot(bank, item.slot, item.empty ? 'empty' : 'used', item.name || '');
+      },
+    });
+    if (!free) { status('No free user slot found in the banks set on the debug page.', true); return; }
+    await storeTo(free.bank, free.slot);
+  } catch (e) {
+    status(e.message, true);
+  } finally {
+    $('save-new').disabled = false;
+  }
+}
+
+// ---------- effect presets (optional driver member fx) ----------
+const userPresets = () => stored('fx-presets', []);
+const allPresets = () => [
+  ...state.driver.fx.presets.map((p) => ({ ...p, id: `factory:${p.name}`, factory: true })),
+  ...userPresets().map((p) => ({ ...p, id: `user:${p.name}` })),
+];
+
+function renderFx() {
+  const fx = state.driver.fx;
+  if (!fx || !state.patch) { $('fx').replaceChildren(); return; }
+  const locks = stored('fx-lock', {});
+  const locked = Boolean(locks[state.patch.part]);
+  const presets = allPresets();
+  const slots = fx.slots.filter((s) => fx.read(state.patch, s.id)).map((s) => {
+    const current = fx.read(state.patch, s.id);
+    const match = presets.find((p) => fx.fits(s.id, p) && fx.same(p, current));
+    const groups = {};
+    for (const p of presets.filter((x) => fx.fits(s.id, x))) (groups[p.factory ? p.category || 'Other' : 'My presets'] ||= []).push(p);
+    const select = el('select', { title: `${s.label}: pick a preset` },
+      el('option', { value: '' }, match ? '(sound\'s own)' : `${current.effect.name} (sound's own)`),
+      ...Object.entries(groups).map(([g, list]) => el('optgroup', { label: g },
+        ...list.map((p) => el('option', { value: p.id, title: [p.notes, p.credit && `After: ${p.credit.title}`].filter(Boolean).join('\n') }, `${p.name} · ${p.effect.name}`)))));
+    select.value = match ? match.id : '';
+    select.onchange = () => {
+      const p = presets.find((x) => x.id === select.value);
+      if (!p) return;
+      liveSend(fx.apply(state.patch, s.id, p));
+      rememberLock();
+      status(`${s.label}: ${p.name}.`);
+      renderFx();
+      render();
+    };
+    const del = el('button', { title: 'Delete this preset of yours', disabled: !match || match.factory, onclick: () => {
+      if (!confirm(`Delete your preset "${match.name}"?`)) return;
+      store('fx-presets', userPresets().filter((p) => p.name !== match.name));
+      renderFx();
+    } }, 'delete');
+    return el('span', { class: 'fx-slot' },
+      el('b', {}, s.label.replace('Insertion', 'Ins')), ' ', select, ' ',
+      el('button', { title: 'Save this effect and its settings as a preset', onclick: () => savePreset(s.id) }, 'save preset'), ' ', del);
+  });
+  $('fx').replaceChildren(
+    el('span', { class: 'fx-title' }, 'FX'), ...slots,
+    el('label', { title: 'Keep these effects on this track when you load or browse other sounds' },
+      el('input', { type: 'checkbox', checked: locked, onchange: (e) => toggleLock(e.target.checked) }), ' lock'),
+    el('span', { class: 'fx-lib' },
+      el('button', { title: 'Save your presets to a JSON file', onclick: exportPresets }, 'export'), ' ',
+      el('label', { class: 'file', title: 'Add presets from a JSON file' }, 'import', el('input', { type: 'file', accept: '.json,application/json', onchange: importPresets }))));
+}
+
+function toggleLock(on) {
+  const locks = stored('fx-lock', {});
+  if (on) {
+    locks[state.patch.part] = Object.fromEntries(state.driver.fx.slots.map((s) => [s.id, state.driver.fx.read(state.patch, s.id)]));
+  } else delete locks[state.patch.part];
+  store('fx-lock', locks);
+  status(on ? 'Effects locked on this track: other sounds keep them.' : 'Effects unlocked: each sound brings its own.');
+}
+
+function rememberLock() {
+  const locks = stored('fx-lock', {});
+  if (!locks[state.patch.part]) return;
+  locks[state.patch.part] = Object.fromEntries(state.driver.fx.slots.map((s) => [s.id, state.driver.fx.read(state.patch, s.id)]));
+  store('fx-lock', locks);
+}
+
+function savePreset(slotId) {
+  const fx = state.driver.fx;
+  const current = fx.read(state.patch, slotId);
+  const name = (prompt('Preset name:', `My ${current.effect.name.toLowerCase()}`) || '').trim();
+  if (!name) return;
+  const list = userPresets().filter((p) => p.name !== name);
+  list.push({ ...current, name, category: 'My presets' });
+  store('fx-presets', list);
+  status(`Saved preset "${name}".`);
+  renderFx();
+}
+
+function exportPresets() {
+  const fx = state.driver.fx;
+  const lib = { format: fx.libraryFormat, version: 1, presets: userPresets() };
+  if (!lib.presets.length) { status('You have no presets of your own yet: use "save preset".', true); return; }
+  const blob = new Blob([JSON.stringify(lib, null, 1)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: 'fx-presets.json' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function importPresets(e) {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  const fx = state.driver.fx;
+  try {
+    const data = JSON.parse(await f.text());
+    const incoming = data.format === fx.libraryFormat ? data.presets : [data];
+    const good = [];
+    const bad = [];
+    for (const p of incoming) {
+      const problems = fx.check(p);
+      if (problems.length) bad.push(`${p && p.name ? p.name : '?'}: ${problems.join(', ')}`);
+      else good.push(p);
+    }
+    const names = new Set(good.map((p) => p.name));
+    store('fx-presets', [...userPresets().filter((p) => !names.has(p.name)), ...good.map((p) => ({ ...p, category: 'My presets' }))]);
+    status(`Imported ${good.length} preset(s) from ${f.name}${bad.length ? `; skipped ${bad.length}: ${bad.join('; ')}` : ''}.`, bad.length > 0);
+    renderFx();
+  } catch (err) {
+    status(`${f.name}: ${err.message}`, true);
   }
 }
 
@@ -226,6 +403,7 @@ function renderControl(c, withLabel) {
     ui.changed.add(c.key);
     row.classList.add('changed');
     liveSend(messages);
+    if (c.key.startsWith('sound_insertion_')) { rememberLock(); renderFx(); }
   };
   const tick = () => {
     timer = null;
@@ -303,7 +481,10 @@ async function listBank() {
       onItem: (item) => {
         if (abort.aborted) return;
         browse.items.push(item);
-        if (isUser) $('browse-status').textContent = `slot ${item.slot}…`;
+        if (isUser) {
+          $('browse-status').textContent = `slot ${item.slot}…`;
+          if (!item.uncertain) markSlot(Number(bank.split(':')[1]), item.slot, item.empty ? 'empty' : 'used', item.name || '');
+        }
         $('sound-list').append(soundItem(bank, item));
         filterBrowse();
       },
@@ -332,7 +513,8 @@ async function playItem(bank, item) {
   if (!midiReady()) return;
   for (const m of state.driver.selectMessages(target(), bank, item)) state.midi.send(m);
   await new Promise((r) => setTimeout(r, 500));
-  await readFromSynth();
+  const user = /^user:(\d+)$/.exec(bank);
+  await readFromSynth(user ? { bank: Number(user[1]), slot: item.slot } : null);
 }
 
 function filterBrowse() {
@@ -353,15 +535,14 @@ async function start() {
   }
   const d = state.driver;
   wireTopBar(browseBanks);
-  $('bank').replaceChildren(...d.store.banks.map((b) => el('option', { value: b.value }, b.label)));
-  $('slot').max = d.store.slots;
   $('browse-to').value = d.store.slots;
   $('read').onclick = readFromSynth;
   $('init').onclick = newInit;
   $('import').onchange = importSyx;
   $('name').onchange = () => { liveSend(d.setName(state.patch, $('name').value)); renderFields(); };
   $('send').onclick = sendPatch;
-  $('store').onclick = storePatch;
+  $('save').onclick = save;
+  $('save-new').onclick = saveAsNew;
   $('export').onclick = () => state.patch && downloadSyx(d.toSyx(state.patch), d.getName(state.patch));
   $('browse-bank').onchange = bankChanged;
   $('browse-list').onclick = listBank;
