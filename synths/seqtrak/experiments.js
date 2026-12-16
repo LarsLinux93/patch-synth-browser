@@ -8,8 +8,8 @@
 //   listen - the editor sends prepared sounds (one per variant); the player listens
 //            and marks the result
 //   info   - the editor reads and prints data for comparison (no verdict)
-// Experiments write only to a track's edit buffer, except P1 and P5, which store to
-// the user slots chosen in the page (after a confirmation).
+// Experiments write only to a track's edit buffer, except P5 and P6, which store to
+// the user slot chosen in the page (after a confirmation).
 
 import { Patch } from './patch.js';
 import { TRACK_NAMES, noteName } from './spec.js';
@@ -204,40 +204,51 @@ export function experiments(driver) {
       },
     },
     {
-      id: 'P1', kind: 'listen', track: 'user slots', stores: 2,
-      label: 'P1 Sound type byte',
-      hypothesis: 'sound_name byte 0x65 sets the sound type (1 drum, 2 synth, 3 kit, 4 DX), and the type decides one-shot or sustained playback.',
-      source: 'SEQTRAK dumps (GAPS #40, #44); Init AWM2 stored with 0 was filed as a Kick',
-      expect: 'Press "Store both" (it overwrites the chosen slot and the next one). Then select each on SYNTH 1: the type-2 sound sustains while a key is held, the type-1 sound plays as a one-shot.',
+      id: 'P6', kind: 'listen', track: 'user slot',
+      label: 'P6 Filed by category bytes',
+      hypothesis: 'sound_name byte 0x66 = group (0 drum, 1 synth, 2 DX) and 0x67 = category - 1 decide where a stored sound is filed; the SEQTRAK then sets type 0x65 itself.',
+      source: 'SEQTRAK dumps: "Round Saw Phase_edit01" = 01 05 (Synth / Pad), DX basses 02 00, DX leads 02 01, kicks 00 00 (12-16). P1 and P4 showed 0x65 alone changes nothing.',
+      expect: 'Press "Store" (overwrites the chosen slot). It stores an init sound named "P6 SYNTH PAD" with group 1, category 6 (Pad), then reads it back: expect bytes 00 02 01 05 00 00. Then find it in the SEQTRAK app: it should be listed under Synth / Pad, not Kick.',
       run: async (io, ctx) => {
-        const slots = [ctx.slot, ctx.slot + 1];
-        if (ctx.slot >= driver.store.slots) return { ok: false, lines: ['Pick a slot below 128: P1 uses the slot and the next one.'] };
-        if (!ctx.confirm(`Overwrite User ${ctx.bank} slots ${slots.join(' and ')} with two init sounds (type 2 and type 1)?`)) return { ok: false, lines: ['Cancelled.'] };
+        if (!ctx.confirm(`Overwrite User ${ctx.bank} slot ${ctx.slot} with "P6 SYNTH PAD"?`)) return { ok: false, lines: ['Cancelled.'] };
+        const p = driver.newPatch(7);
+        p.set('sound_name', {}, 'sound_name', 'P6 SYNTH PAD');
+        driver.setCategory(p, 1, 5);
+        await io.sendAll(driver.storeMessages(p, ctx.bank, ctx.slot));
+        await wait(500);
+        const item = await driver.readUserSlot(io, ctx.bank, ctx.slot, 1500);
+        const got = item.empty ? null : driver.patchFromItem(item, 7);
+        const tail = got ? hex(nameTail(got)) : null;
+        return { ok: tail === '00 02 01 05 00 00' && got.name.trim() === 'P6 SYNTH PAD', lines: [`Stored "P6 SYNTH PAD" (group 1, category 6 Pad) to User ${ctx.bank} slot ${ctx.slot}; read back ${got ? `"${got.name.trim()}", bytes 0x64-0x69 = ${tail}` : 'nothing'}.`, 'Now look for it in the SEQTRAK app and mark the result.'] };
+      },
+      variants: [{
+        label: 'Select it on SYNTH 1',
+        run: async (drv, io, ctx) => {
+          for (const m of drv.selectMessages(7, `user:${ctx.bank}`, { slot: ctx.slot })) io.send(m);
+          return `selected User ${ctx.bank} slot ${ctx.slot} on SYNTH 1`;
+        },
+      }],
+    },
+    {
+      id: 'P7', kind: 'info', track: 'user slots',
+      label: 'P7 Empty-slot replies',
+      hypothesis: 'A dump request for an empty user slot returns the last sound that was read or written, not "nothing" (User 16 slots 1-16 all returned the same sound).',
+      source: 'SEQTRAK P2 runs before and after a factory reset (12-16)',
+      expect: 'Reads the chosen slot, then slot 50, then the slot after the chosen one, then slot 50 again. If slot 50 is empty and follows whatever was read before it, the hypothesis holds.',
+      run: async (io, ctx) => {
+        const seq = [ctx.slot, 50, Math.min(ctx.slot + 1, driver.store.slots), 50];
         const lines = [];
-        for (const [i, type] of [[0, 2], [1, 1]]) {
-          const p = driver.newPatch(7);
-          p.set('sound_name', {}, 'sound_name', `P1 TYPE${type}`);
-          driver.setSoundType(p, type);
-          await io.sendAll(driver.storeMessages(p, ctx.bank, slots[i]));
-          await wait(500);
-          const item = await driver.readUserSlot(io, ctx.bank, slots[i], 1500);
-          const got = item.empty ? null : driver.patchFromItem(item, 7);
-          lines.push(`Slot ${slots[i]}: stored "P1 TYPE${type}" with type ${type}; read back ${got ? `"${got.name.trim()}", bytes 0x64-0x69 = ${hex(nameTail(got))}` : 'nothing'}.`);
+        for (const slot of seq) {
+          const item = await driver.readUserSlot(io, ctx.bank, slot, 1500);
+          lines.push(`User ${ctx.bank} slot ${slot}: ${item.empty ? 'no blocks' : `"${item.name}" (${item.engine})`}, ${item.bulks.length} messages; header ${item.bulks[0] ? hex(item.bulks[0].addr) : '-'}.`);
         }
         return { ok: null, lines };
       },
-      variants: [0, 1].map((i) => ({
-        label: `Select slot ${i ? 'n+1 (type 1)' : 'n (type 2)'}`,
-        run: async (drv, io, ctx) => {
-          for (const m of drv.selectMessages(7, `user:${ctx.bank}`, { slot: ctx.slot + i })) io.send(m);
-          return `selected User ${ctx.bank} slot ${ctx.slot + i} on SYNTH 1`;
-        },
-      })),
     },
     {
       id: 'P2', kind: 'info', track: 'user slots',
       label: 'P2/P3 User slots and tail bytes',
-      hypothesis: 'The sound category is stored in sound_name bytes 0x66-0x67 (seen: 02 01 on a DX sound, 00 00 on a kick). Sounds saved on the SEQTRAK go into the first free user slots.',
+      hypothesis: 'sound_name bytes 0x66-0x67 hold group and category (see P6). Sounds saved on the SEQTRAK go into the first free user slots.',
       source: 'SEQTRAK dumps (12-16); User Guide 9.5',
       expect: 'First save small edits of two presets from different categories on the SEQTRAK ([ALL] + Sound Design knob 1), for example a Bass and a Pad. Then pick User 1 above and press Read (slots 1-16): the edits should be there as "..._edit01", and bytes 0x66-0x67 should differ by category.',
       run: async (io, ctx) => {
@@ -246,17 +257,10 @@ export function experiments(driver) {
           const item = await driver.readUserSlot(io, ctx.bank, slot);
           if (item.empty) { lines.push(`${slot}: empty`); continue; }
           const p = driver.patchFromItem(item, 7);
-          lines.push(`${slot}: "${item.name}" (${item.engine}), type ${driver.soundType(p)}, ${hex(nameTail(p))}`);
+          lines.push(`${slot}: "${item.name}" (${item.engine}), type ${driver.soundType(p)}, filed as ${driver.categoryLabel(driver.category(p).group, driver.category(p).category)}, ${hex(nameTail(p))}`);
         }
         return { ok: null, lines };
       },
-    },
-    {
-      id: 'P4', kind: 'listen', track: 'SEQTRAK',
-      label: 'P4 Where stored sounds appear',
-      hypothesis: 'A sound stored by SysEx appears under the category its type and tail bytes give.',
-      source: 'User Guide 5.7.1 (category jump)',
-      expect: 'After P1: on SYNTH 1, use the category jump (hold Sound Design knob 1, press a Drum key) and look for "P1 TYPE2". Mark Pass if it is under a Synth category or FAVORITE, and say where in the report notes.',
     },
     {
       id: 'P5', kind: 'auto', track: 'user slot', needsPatch: true,

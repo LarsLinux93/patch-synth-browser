@@ -112,10 +112,11 @@ FM blocks in user memory keep their fixed addresses (spec GAPS #34, resolved on 
 
 More findings from the hardware tests:
 
-- **Sound type.** Byte `0x65` of the name block is reserved in the Data List, but the SEQTRAK uses it:
-  1 drum, 2 synth, 3 drum kit, 4 DX. A track's edit buffer sets it from the track; a user store keeps what is sent.
-  An init sound stored with 0 was filed as a Kick and played as a one-shot. New sounds now get the type of their
-  track, and the Patch panel has a **Sound type** field.
+- **Category bytes.** Bytes `0x66` and `0x67` of the name block are reserved in the Data List, but the SEQTRAK
+  files a stored sound by them: `0x66` is the group (0 drum, 1 synth, 2 DX) and `0x67` the Sound List category,
+  counted from 0 ("Round Saw Phase_edit01" = `01 05`, Synth / Pad). Byte `0x65` (type: 1 drum, 2 synth, 3 drum kit,
+  4 DX) is rewritten by the SEQTRAK from them. An init sound stored with `00 00` was filed as drum / Kick. New
+  sounds now get their track's group and first category, and the Patch panel has **Group** and **Category** fields.
 - **Drum sounds and drum kits** are ordinary AWM2 sounds. A DrumKit (track type 2 of a drum track) puts one element
   on each Synth key, C3 to F#3; the element pages show the key.
 - **Receipt.** After every bulk set the SEQTRAK sends a short bulk at `01 20 00` that repeats the footer address.
@@ -129,11 +130,11 @@ SEQTRAK dumps. Each row names its hypothesis and source. Results go into the sam
 | Kind | What happens |
 |---|---|
 | auto (T1, T6, T8, P5) | The editor sends values, reads them back and prints PASS or FAIL. Original values are put back. |
-| listen (T2-T5, T7, P1, P4) | Each button sends a prepared sound to the track. Play it, then press **As expected** or **Not as expected**. |
-| info (T9, P2) | The editor reads user slots and prints raw bytes for comparison. |
+| listen (T2-T5, T7, P6) | Each button sends a prepared sound to the track. Play it, then press **As expected** or **Not as expected**. |
+| info (T9, P2, P7) | The editor reads user slots and prints raw bytes for comparison. |
 
-Most experiments only change a track's sound. **P1** stores two init sounds to the chosen slot and the next one,
-and **P5** stores the drum kit in the editor; both ask first.
+Most experiments only change a track's sound. **P5** stores the drum kit in the editor and **P6** an init sound
+filed as Synth / Pad, both to the chosen slot; both ask first.
 
 Where a value has a reading from another synth (DX LFO wave names, pitch EG in semitones, XA Control 5-7, pitch key
 follow in percent), the editor shows it marked "(reface DX, unconfirmed)" or "(MODX, unconfirmed)". The setting

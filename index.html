@@ -46,7 +46,10 @@
     <button id="browse-stop" disabled>Stop</button>
     <span id="browse-status"></span>
   </p>
-  <p><label>Filter <input id="browse-filter" size="20"></label></p>
+  <p><label>Category <select id="browse-category"></select></label>
+    <label>Name contains <input id="browse-filter" size="20"></label></p>
+  <p><small>User banks and slots are storage places, not categories: one bank can hold sounds of any category.
+    A user sound's category is read from the sound itself.</small></p>
   <table id="browse-table"></table>
 </fieldset>
 
@@ -88,6 +91,7 @@
     <label>Store to <select id="bank"></select></label>
     <label>slot <input id="slot" type="number" min="1" value="1" size="4"></label>
     <button id="store" class="danger">Store…</button>
+    <span id="store-category"></span>
   </p>
   <nav id="pages"></nav>
   <div id="panel"></div>
