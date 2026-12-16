@@ -50,9 +50,9 @@ python3 -m http.server 8000
 ## Tests
 
 ```sh
-node --test test/
+node --test test/*.test.mjs
 # offline, against a local spec checkout:
-SEQTRAK_SPEC_DIR=../seqtrak-editor/spec node --test test/
+SEQTRAK_SPEC_DIR=../seqtrak-editor/spec node --test test/*.test.mjs
 ```
 
 ## Layout
