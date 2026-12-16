@@ -32,7 +32,7 @@ test('pages: AWM2 has 8 elements, FM has 4 operators', () => {
   const awm = driver.pages(driver.newPatch(7)).map((p) => p.title);
   assert.deepEqual(awm, ['Common', 'Effects', 'LFO', 'Arpeggio', 'Element 1', ...[2, 3, 4, 5, 6, 7, 8].map((n) => `Element ${n} (off)`)]);
   const fm = driver.pages(driver.newPatch(9)).map((p) => p.title);
-  assert.deepEqual(fm, ['Common', 'Effects', 'Arpeggio', 'FM', 'Operator 1', 'Operator 2', 'Operator 3', 'Operator 4']);
+  assert.deepEqual(fm, ['Common', 'Effects', 'LFO', 'Arpeggio', 'FM', 'Operator 1', 'Operator 2', 'Operator 3', 'Operator 4']);
 });
 
 test('drum tracks have no arpeggio page', () => {
@@ -75,4 +75,14 @@ test('readPatch sends a dump request and builds the patch from the reply', async
 test('store addresses blocks as part 0 under a user bank header', () => {
   const msgs = driver.storeMessages(driver.newPatch(7), 3, 5);
   assert.deepEqual(msgs[0].slice(8, 11), [0x11, 0x05, 0x04]);
+});
+
+test('FM sounds carry an LFO block (hardware finding), read from part 9', () => {
+  const fm = driver.newPatch(9);
+  assert.ok(fm.instance('sound_lfo'));
+  const msgs = driver.sendMessages(fm, 9);
+  assert.ok(msgs.some((m) => m[8] === 0x31 && m[9] === 0x49));
+  const { patch } = driver.fromSyx(driver.toSyx(fm), 9);
+  assert.ok(patch.instance('sound_lfo'));
+  assert.equal(patch.skipped.length, 0);
 });

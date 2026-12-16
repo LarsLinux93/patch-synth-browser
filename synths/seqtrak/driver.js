@@ -9,12 +9,43 @@ import { loadSpec, TRACK_NAMES, trackGroup } from './spec.js';
 import { Patch, engineForPart } from './patch.js';
 import { parameterChange, identityRequest, dumpRequest, splitSysex, parseMessage, hex } from './sysex.js';
 import { isStringParam } from './codec.js';
+import { experiments, SOUND_TYPES, nameTail, elementKey } from './experiments.js';
 
 /** The spec version this driver was written against (seqtrak-editor, spec/ folder). */
 export const SPEC_BASE = 'https://raw.githubusercontent.com/LarsLinux93/seqtrak-editor/7e5b16f018295487b6067e657fd40c6d08f1cf03/spec/';
 
 // Algorithm paths, read from the chart on Data List p.161 ("a>b" = a modulates b).
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Default sound type (sound_name byte 0x65) of a new sound, by track group. */
+const TYPE_FOR_GROUP = { drum: 1, synth: 2, dx: 4 };
+
+// Readings taken from other Yamaha synths' official documents. Shown next to the
+// SEQTRAK value with their source; none is confirmed on a SEQTRAK yet (see the
+// experiments). Keyed by "blockId.paramId".
+const REFACE = 'reface DX, unconfirmed';
+const MODX = 'MODX, unconfirmed';
+const DX_LFO_WAVES = ['Sine', 'Triangle', 'Saw Up', 'Saw Down', 'Square', 'S&H 8', 'S&H'];
+const XA_EXTRA = { 5: 'A.SW Off', 6: 'A.SW1 On', 7: 'A.SW2 On' };
+const pegLevel = (v) => `${v - 64 > 0 ? '+' : ''}${v - 64} semitones (${REFACE})`;
+export const OTHER_SYNTH_HINTS = {
+  'dx_common.lfo_wave': { format: (v) => (v >= 3 && DX_LFO_WAVES[v] ? `${DX_LFO_WAVES[v]} (${REFACE})` : null) },
+  'dx_common.peg_level_1': { format: pegLevel },
+  'dx_common.peg_level_2': { format: pegLevel },
+  'dx_common.peg_level_3': { format: pegLevel },
+  'dx_common.peg_level_4': { format: pegLevel },
+  'awm_element_osc.xa_control': { format: (v) => (XA_EXTRA[v] ? `${XA_EXTRA[v]} (${MODX})` : null) },
+  'awm_element_osc.pitch_key_follow_sensitivity': { format: (v) => `${(((v - 64) * 100) / 32).toFixed(0)} % (${MODX})` },
+  'dx_operator.freq_coarse': { title: `Ratio mode spans 0.50-31.99, Fixed mode 1 Hz-9,772 Hz (${REFACE}). The step formula is not documented.` },
+  'dx_operator.freq_fine': { title: `Ratio mode spans 0.50-31.99, Fixed mode 1 Hz-9,772 Hz (${REFACE}).` },
+  'dx_operator.level_feedback_level': { title: `The reface DX shows level and type together: -127 (square) .. 0 (sine) .. +127 (saw) (${REFACE}).` },
+  'dx_operator.keyboard_level_scaling_left_depth': { title: `Break point fixed at C3; 0 = no scaling (${REFACE}).` },
+  'dx_operator.keyboard_level_scaling_right_depth': { title: `Break point fixed at C3; 0 = no scaling (${REFACE}).` },
+  'dx_operator.eg_rate_1': { title: `Rate 0 = slow, 127 = fast. Rate/Level 1 attack, 2 decay, 3 sustain, 4 release (${REFACE}).` },
+  'dx_operator.eg_level_4': { title: `Release level: if not 0, the sound holds at this level after key off (${REFACE}).` },
+  'awm_element_filter.filter_cutoff_key_follow_sensitivity': { title: 'Centre key fixed at C3 (Synthesizer Parameter Manual, unconfirmed).' },
+  'awm_element_filter.hpf_cutoff_key_follow_sensitivity': { title: 'Centre key fixed at C3 (Synthesizer Parameter Manual, unconfirmed).' },
+};
 
 const DX_ALGORITHMS = [
   '4>3>2>1', '3>2, 4>2, 2>1', '3>2>1, 4>1', '4>2>1, 4>3>1', '2>1, 3>1, 4>1', '1 alone; 4>3>2',
@@ -34,8 +65,23 @@ export async function createDriver({ specBase = SPEC_BASE, loadJson, layout } = 
     return r.json();
   });
   const spec = await loadSpec((path) => getJson(specBase + path));
+  applyHardwareOverrides(spec);
   if (!layout) layout = await getJson(new URL('./layout.json', import.meta.url).href);
   return new SeqtrakDriver(spec, layout);
+}
+
+/**
+ * Corrections from tests on a real SEQTRAK that the pinned spec does not have yet.
+ * Each one is a no-op once the spec contains it.
+ */
+export function applyHardwareOverrides(spec) {
+  // The DX track has an LFO block too: a part 9 dump contains 31 49 00, and a user
+  // slot holding an FM sound returns sound_lfo (2026-12-16). The Data List lists it
+  // for parts 0-8 and 10 only.
+  const lfo = spec.block('sound_lfo');
+  if (lfo.index.p && !lfo.index.p.values.includes(9)) lfo.index.p.values = [...lfo.index.p.values, 9].sort((a, b) => a - b);
+  const fm = spec.raw.soundPatch.engines.fm.blocks;
+  if (!fm.includes('sound_lfo')) fm.splice(fm.indexOf('sound_insertion_b') + 1, 0, 'sound_lfo');
 }
 
 class SeqtrakDriver {
@@ -71,6 +117,10 @@ class SeqtrakDriver {
         ],
         title: 'On hardware, a user slot holding a drum sound had no arpeggiator block, and one holding a synth sound had one (at part 0). So it is sent when the sound has it.',
       },
+      otherSynthHints: {
+        label: 'Show readings from other Yamaha synths', type: 'checkbox', value: true,
+        title: 'Value names and units taken from the reface DX and MODX documents, marked "unconfirmed". The Experiments panel tests them on the SEQTRAK.',
+      },
     };
     this.store = {
       banks: Array.from({ length: 16 }, (_, i) => ({ value: i + 1, label: `User ${i + 1}` })),
@@ -89,11 +139,44 @@ class SeqtrakDriver {
   // ---------- patches ----------
 
   newPatch(target) {
-    return Patch.init(this.spec, engineForPart(target), target);
+    const p = Patch.init(this.spec, engineForPart(target), target);
+    // Without a type, a sound stored to user memory was filed as a Kick (hardware, 12-16).
+    this.setSoundType(p, TYPE_FOR_GROUP[trackGroup(target)] || 0);
+    return p;
   }
 
   describe(patch) {
-    return `${patch.engine === 'fm' ? 'FM (4-op)' : 'AWM2'} sound, track ${TRACK_NAMES[patch.part]}`;
+    const tail = nameTail(patch);
+    const type = this.soundType(patch);
+    return `${patch.engine === 'fm' ? 'FM (4-op)' : 'AWM2'} sound, track ${TRACK_NAMES[patch.part]}, type ${SOUND_TYPES[type] ?? type}` +
+      (tail ? ` · name tail bytes ${hex(tail)}` : '');
+  }
+
+  /** sound_name byte 0x65: documented as reserved; the SEQTRAK uses it as the sound type. */
+  soundType(patch) {
+    const b = patch.blocks.get('sound_name');
+    return b ? b.data[0x65] : 0;
+  }
+
+  setSoundType(patch, type) {
+    const b = patch.blocks.get('sound_name');
+    if (b) b.data[0x65] = type & 0x7f;
+  }
+
+  /** Extra fields for the Patch panel (see DRIVERS.md). */
+  patchFields(patch) {
+    return [{
+      label: 'Sound type',
+      title: 'sound_name byte 0x65, reserved in the Data List. Seen on hardware: 1 drum, 2 synth, 3 drum kit, 4 DX. Sent with "Send" and "Store"; a stored sound without a type was filed as a Kick.',
+      options: Object.entries(SOUND_TYPES).map(([value, label]) => ({ value: Number(value), label: `${value}: ${label}` })),
+      get: () => this.soundType(patch),
+      set: (v) => this.setSoundType(patch, Number(v)),
+    }];
+  }
+
+  /** Hardware tests for readings from other Yamaha synths and for patch management. */
+  get experiments() {
+    return experiments(this);
   }
 
   getName(patch) {
@@ -408,6 +491,11 @@ class SeqtrakDriver {
         if (!sections.length) continue;
         let title = page.title.replace('{n}', i + 1);
         if (page.id === 'element' && !patch.get('awm_element_osc', vars, 'element_assign')) title += ' (off)';
+        else if (page.id === 'element' && patch.instance('awm_element_osc', vars)) {
+          // A drum kit puts one element on each Synth key (C3-F#3).
+          const key = elementKey(patch, vars.e);
+          if (key) title += ` · ${key}`;
+        }
         if (page.id === 'operator' && !patch.get('dx_operator', vars, 'on_off')) title += ' (off)';
         out.push({ id: `${page.id}${page.repeat ? i : ''}`, title, sections });
       }
@@ -439,6 +527,7 @@ class SeqtrakDriver {
     const group = trackGroup(patch.part);
     const fxEntry = v.kind === 'effect_param' && fx ? fx.find((x) => x.no === v.param_no) : null;
     let label = param.name;
+    const hint = this.settings.otherSynthHints.value ? OTHER_SYNTH_HINTS[`${blockId}.${param.id}`] : null;
     if (fxEntry) label = fxEntry.name && fxEntry.name !== '---' ? fxEntry.name : `P${v.param_no} (unused)`;
     const c = {
       key: `${blockId}|${JSON.stringify(vars)}|${param.id}`,
@@ -447,7 +536,7 @@ class SeqtrakDriver {
       title: [
         `${param.name} · ${param.id} · offset 0x${param.offset.toString(16).toUpperCase()} · ${param.encoding}`,
         `default ${Array.isArray(param.default) ? param.default.join(' ') : param.default}${param.range ? ` · range ${param.range.join('-')}` : ''}`,
-        param.notes, v.note, this.spec.isAvailable(param, group) ? null : 'Not used on this track type (Data List).',
+        param.notes, v.note, hint && hint.title, this.spec.isAvailable(param, group) ? null : 'Not used on this track type (Data List).',
       ].filter(Boolean).join('\n'),
       get: () => patch.get(blockId, vars, param.id),
       // Returns the live-edit messages, and whether the panel must be rebuilt.
@@ -455,10 +544,10 @@ class SeqtrakDriver {
         patch.set(blockId, vars, param.id, value);
         return {
           messages: [patch.parameterChangeFor(blockId, vars, param.id, patch.part, this.device)],
-          relayout: v.kind === 'effect_type' || ['element_assign', 'on_off'].includes(param.id),
+          relayout: v.kind === 'effect_type' || ['element_assign', 'on_off', 'note_limit_low', 'note_limit_high'].includes(param.id),
         };
       },
-      format: (value) => this.formatValue(param, value, fxEntry),
+      format: (value) => this.formatValue(param, value, fxEntry, hint),
     };
     if (param.encoding === 'pair_msb_lsb' && v.kind === 'effect_type') {
       // Insertion A only offers types assignable to a single (insertion) slot.
@@ -469,7 +558,7 @@ class SeqtrakDriver {
       const [lo, hi] = param.range || [0, 127];
       c.kind = 'select';
       c.options = [];
-      for (let i = lo; i <= hi; i++) c.options.push({ value: i, label: this.formatValue(param, i, null) });
+      for (let i = lo; i <= hi; i++) c.options.push({ value: i, label: this.formatValue(param, i, null, hint) });
     } else {
       c.kind = 'range';
       [c.min, c.max] = param.range || [0, 127];
@@ -477,7 +566,9 @@ class SeqtrakDriver {
     return c;
   }
 
-  formatValue(param, value, fxEntry) {
+  formatValue(param, value, fxEntry, hint) {
+    const other = hint && hint.format ? hint.format(value) : null;
+    if (other) return other;
     if (param.id === 'algorithm' && DX_ALGORITHMS[value]) return `${value + 1}: ${DX_ALGORITHMS[value]}`;
     // Effect parameters: meaning comes from the effect type's parameter list (effect_params.json).
     if (fxEntry) return fxEntry.values ? this.spec.format({ values: fxEntry.values, range: fxEntry.raw_range }, value) : String(value);

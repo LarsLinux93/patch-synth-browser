@@ -61,12 +61,22 @@
   <pre id="check-report"></pre>
 </fieldset>
 
+<fieldset id="experiments">
+  <legend>Experiments</legend>
+  <p>Hardware tests for readings that come from other Yamaha synths (reface DX, MODX) or from earlier
+    SEQTRAK dumps. They are not in the SEQTRAK documents, so each one is marked unconfirmed until it passes.
+    Results go into the report above. Most tests only change a track's sound (not stored);
+    P1 and P5 store to the user slot chosen above, after asking.</p>
+  <table id="experiment-table"></table>
+</fieldset>
+
 <fieldset id="patch" hidden>
   <legend>3. Patch</legend>
   <p>
     <label>Name <input id="name" size="20"></label>
     <span id="describe"></span>
   </p>
+  <p id="fields"></p>
   <ul id="notes"></ul>
   <p>
     <label><input id="live" type="checkbox" checked> Live edit</label>

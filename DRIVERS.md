@@ -37,6 +37,8 @@ Optional, for the browser and the checks:
 | `patchFromItem(item, target)` | "Open": a patch from an entry that was read from the synth. |
 | `selectMessages(target, bank, item)` | "Load on track": MIDI messages that select the entry; the page then calls `readPatch`. |
 | `checks` | `[{id, label, title, needsPatch?, run(io, ctx)}]`; `run` resolves with `{ok: true \| false \| null, lines}` (`null` = information only). `ctx = {target, bank, slot, patch, confirm(text)}`. |
+| `experiments` | Hardware tests for unconfirmed readings: `[{id, label, kind: 'auto' \| 'listen' \| 'info', track, hypothesis, source, expect, needsPatch?, stores?, run?(io, ctx), variants?: [{label, run(driver, io, ctx)}]}]`. `run` resolves like a check. A variant sends something to listen to and resolves with a line for the report; `listen` rows get "As expected" / "Not as expected" buttons. |
+| `patchFields(patch)` | Extra fields for the Patch panel: `[{label, title, options: [{value, label}], get(), set(value)}]`. |
 
 A patch is opaque to the page: only the driver reads or changes it.
 
